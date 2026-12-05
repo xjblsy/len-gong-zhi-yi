@@ -1,0 +1,23 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 运行时数据（绝不进仓库）
+backend/data/
+backend/uploads/
+backend/dev_data/
+backend/dev_uploads/
+backend/smoke_data/
+backend/smoke_uploads/
+data/
+uploads/
+
+# 密钥与本地配置
+.env
+certs/
+*.log
+.DS_Store

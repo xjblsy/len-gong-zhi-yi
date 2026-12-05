@@ -1,0 +1,26 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      - JWT_SECRET=${JWT_SECRET:-please-change-me}
+      - BOOTSTRAP_USERNAME=${BOOTSTRAP_USERNAME:-shezhang}
+      - BOOTSTRAP_PASSWORD=${BOOTSTRAP_PASSWORD:-jiyingshe-2026}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      # HTTPS 证书签发后启用 443：
+      # - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      # 证书目录（certbot 签发后取消注释）：
+      # - ./certs:/etc/letsencrypt:ro
+    depends_on:
+      - backend
+    restart: unless-stopped
