@@ -1,5 +1,7 @@
 fastapi
 uvicorn[standard]
+gunicorn
+apscheduler
 sqlalchemy
 pyjwt
 bcrypt

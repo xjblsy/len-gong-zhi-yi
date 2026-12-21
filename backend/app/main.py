@@ -2,11 +2,13 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .database import Base, SessionLocal, engine
 from .models import User
 from .routers import auth_routes, invites, members, photos, rankings, records, reports
+from .scheduler import start_scheduler
 from .security import hash_password
 
 logging.basicConfig(level=logging.INFO)
@@ -52,6 +54,9 @@ def bootstrap():
 
 bootstrap()
 
+# 内置每周维护定时任务（与服务器 host cron 并存，幂等）
+start_scheduler()
+
 app.include_router(auth_routes.router, prefix="/api")
 app.include_router(invites.router, prefix="/api")
 app.include_router(photos.router, prefix="/api")
@@ -59,3 +64,8 @@ app.include_router(records.router, prefix="/api")
 app.include_router(rankings.router, prefix="/api")
 app.include_router(members.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+
+# 一体部署模式：若 static_dist 存在（Azure 部署流程会拷入前端构建产物），
+# 则由后端直接托管前端页面；否则保持纯 API 模式（Docker/Nginx 部署不受影响）
+if config.STATIC_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(config.STATIC_DIR), html=True), name="static")

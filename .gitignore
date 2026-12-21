@@ -13,6 +13,8 @@ backend/dev_data/
 backend/dev_uploads/
 backend/smoke_data/
 backend/smoke_uploads/
+backend/verify_data/
+backend/verify_uploads/
 data/
 uploads/
 
@@ -21,3 +23,8 @@ uploads/
 certs/
 *.log
 .DS_Store
+
+# 部署打包产物
+deploy-pkg/
+*.tar.gz
+backend/static_dist/

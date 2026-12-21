@@ -24,3 +24,6 @@ RECYCLE_DAYS = int(os.getenv("RECYCLE_DAYS", "7"))
 PHOTO_MAX_MB = int(os.getenv("PHOTO_MAX_MB", "15"))
 
 LOCAL_TZ = "Asia/Shanghai"
+
+# 前端静态文件目录（一体部署时由部署流程拷入 frontend/dist；不存在时后端纯 API 模式）
+STATIC_DIR = Path(os.getenv("STATIC_DIR", str(BASE_DIR / "static_dist")))
