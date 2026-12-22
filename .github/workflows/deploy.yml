@@ -24,6 +24,7 @@ jobs:
     needs: build-frontend
     runs-on: ubuntu-latest
     # 学校服务器自动部署（备用入口）。未配置 secret 时以下步骤全部跳过，不影响 push。
+    # 注意：secrets 上下文不能用于 if，需先映射到 env 再判断
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -31,16 +32,22 @@ jobs:
           name: dist
           path: frontend/dist
       - uses: webfactory/ssh-agent@v0.9.0
-        if: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+        if: ${{ env.DEPLOY_SSH_KEY != '' }}
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
       - name: Rsync frontend dist to server
-        if: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+        if: ${{ env.DEPLOY_SSH_KEY != '' }}
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
           rsync -avz --delete frontend/dist/ ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/jiyingshe/frontend/dist/
       - name: Pull backend & restart
-        if: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+        if: ${{ env.DEPLOY_SSH_KEY != '' }}
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           ssh ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} 'cd /opt/jiyingshe && git pull && docker compose up -d --build'
