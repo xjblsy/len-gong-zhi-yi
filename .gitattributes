@@ -1,0 +1,2 @@
+# 启动脚本必须 LF 行尾，Windows 上编辑也不得转成 CRLF
+startup.sh text eol=lf

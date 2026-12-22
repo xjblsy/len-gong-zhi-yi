@@ -52,10 +52,17 @@ def bootstrap():
         db.close()
 
 
-bootstrap()
+# 辅助逻辑失败不能拖垮主进程：F1 免费层修复一次要等配额重置，代价极高
+try:
+    bootstrap()
+except Exception:
+    logging.exception("引导账号初始化失败（不影响 API 服务）")
 
 # 内置每周维护定时任务（与服务器 host cron 并存，幂等）
-start_scheduler()
+try:
+    start_scheduler()
+except Exception:
+    logging.exception("内置维护定时任务启动失败（不影响 API 服务）")
 
 app.include_router(auth_routes.router, prefix="/api")
 app.include_router(invites.router, prefix="/api")
