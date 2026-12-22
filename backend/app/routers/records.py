@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from .. import config
 from ..database import get_db
 from ..models import (
     Comment,
@@ -65,6 +67,9 @@ def list_records(
     author_id: int | None = None,
     tag: str | None = None,
     q: str | None = None,
+    location: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
     common_with: int | None = None,
     include_deleted: bool = False,
     user: User = Depends(get_current_user),
@@ -85,6 +90,19 @@ def list_records(
         query = query.filter(Record.tag == tag)
     if q:
         query = query.filter(Record.content.like(f"%{q}%"))
+    if location:
+        query = query.filter(Record.location_name.like(f"%{location}%"))
+    for param, op in ((start_date, ">="), (end_date, "<")):
+        if param:
+            try:
+                dt_val = datetime.strptime(param, "%Y-%m-%d")
+            except ValueError:
+                raise HTTPException(status_code=400, detail="日期格式应为 YYYY-MM-DD")
+            if op == ">=":
+                query = query.filter(Record.happened_at >= dt_val)
+            else:
+                # end_date 含当天，故以次日零点为开区间上界
+                query = query.filter(Record.happened_at < dt_val.replace(hour=23, minute=59, second=59))
     if common_with:
         # 我和某人的共同记录：双方都出现在 record_members 中
         from sqlalchemy.orm import aliased
@@ -110,6 +128,28 @@ def list_records(
         "page": page,
         "page_size": page_size,
     }
+
+
+@router.get("/on-this-day")
+def on_this_day(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """那年今日：往年（不含今年）同月同日发生的事件，按年份从远到近"""
+    now_local = datetime.now(ZoneInfo(config.LOCAL_TZ))
+    rows = (
+        db.query(Record)
+        .filter(Record.deleted_at.is_(None), Record.happened_at.isnot(None))
+        .all()
+    )
+    matched = []
+    for r in rows:
+        h = r.happened_at
+        years_ago = now_local.year - h.year
+        if years_ago <= 0:
+            continue
+        if (h.month, h.day) != (now_local.month, now_local.day):
+            continue
+        matched.append((years_ago, r))
+    matched.sort(key=lambda x: x[0])  # 越久远越靠前
+    return {"items": [record_json(db, r, user.id) for years_ago, r in matched]}
 
 
 @router.get("/recycled")
@@ -226,6 +266,23 @@ def add_comment(
     db.add(comment)
     db.commit()
     return record_json(db, rec, user.id, with_comments=True)
+
+
+@router.delete("/{record_id}/comments/{comment_id}")
+def delete_comment(
+    record_id: int,
+    comment_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """全员平权：任何成员可删除评论（与删除记录同信任模型）"""
+    rec = _load_record(db, record_id)
+    comment = db.get(Comment, comment_id)
+    if not comment or comment.record_id != rec.id:
+        raise HTTPException(status_code=404, detail="评论不存在")
+    db.delete(comment)
+    db.commit()
+    return {"ok": True}
 
 
 @router.post("/{record_id}/reactions")

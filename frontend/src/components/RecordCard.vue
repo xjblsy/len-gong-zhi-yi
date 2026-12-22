@@ -65,7 +65,13 @@
 
     <div class="rc-comments" v-if="showComments">
       <div v-for="c in comments" :key="c.id" class="rc-comment">
-        <b>{{ c.user?.nickname }}：</b>{{ c.content }}
+        <div class="rc-comment-main">
+          <b>{{ c.user?.nickname }}：</b>{{ c.content }}
+        </div>
+        <span class="rc-comment-meta">
+          {{ fmtTime(c.created_at) }}
+          <span class="rc-comment-del" @click="removeComment(c)">删除</span>
+        </span>
       </div>
       <van-field
         v-model="commentText"
@@ -85,7 +91,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { showImagePreview, showToast } from 'vant'
+import { showConfirmDialog, showImagePreview, showToast } from 'vant'
 import { api, fmtTime } from '../api'
 import UserAvatar from './UserAvatar.vue'
 
@@ -144,11 +150,28 @@ async function sendComment() {
     showToast(e.message)
   }
 }
+
+async function removeComment(c) {
+  try {
+    await showConfirmDialog({
+      title: '删除这条评论？',
+      message: c.content,
+      confirmButtonText: '删除',
+      confirmButtonColor: '#ee0a24'
+    })
+    await api(`/records/${props.record.id}/comments/${c.id}`, { method: 'DELETE' })
+    const data = await api(`/records/${props.record.id}`)
+    comments.value = data.comments
+    emit('refresh')
+  } catch (e) {
+    /* 取消或出错 */
+  }
+}
 </script>
 
 <style scoped>
 .record-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 14px;
   margin: 10px 12px;
   padding: 14px;
@@ -160,8 +183,8 @@ async function sendComment() {
   gap: 8px;
 }
 .rc-meta { flex: 1; min-width: 0; }
-.rc-author { font-weight: 600; font-size: 15px; }
-.rc-time { color: #969799; font-size: 12px; margin-top: 2px; }
+.rc-author { font-weight: 600; font-size: 15px; color: var(--text); }
+.rc-time { color: var(--sub); font-size: 12px; margin-top: 2px; }
 .rc-tag { margin-left: auto; }
 .rc-points {
   background: linear-gradient(135deg, #f77062, #fe5196);
@@ -177,6 +200,7 @@ async function sendComment() {
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
+  color: var(--text);
 }
 .rc-photos {
   display: grid;
@@ -185,12 +209,12 @@ async function sendComment() {
 }
 .rc-photo { aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
 .rc-photo-img { width: 100%; height: 100%; }
-.rc-members { margin-top: 8px; font-size: 12px; color: #969799; }
+.rc-members { margin-top: 8px; font-size: 12px; color: var(--sub); }
 .rc-members-label { margin-right: 6px; }
 .rc-member {
   display: inline-block;
-  background: #fff0f3;
-  color: #eb5a77;
+  background: var(--rose-soft);
+  color: var(--rose);
   border-radius: 8px;
   padding: 1px 8px;
   margin: 2px 4px 2px 0;
@@ -201,26 +225,29 @@ async function sendComment() {
   justify-content: space-between;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid #f2f3f5;
+  border-top: 1px solid var(--line);
 }
 .rc-reactions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .rc-reaction {
-  background: #f2f3f5;
+  background: var(--chip);
   border-radius: 10px;
   padding: 2px 8px;
   font-size: 13px;
   cursor: pointer;
 }
-.rc-reaction.active { background: #fff0f3; outline: 1px solid #eb5a77; }
-.rc-reaction.add { background: transparent; outline: 1px dashed #dcdee0; }
-.rc-comment-count { color: #969799; font-size: 13px; cursor: pointer; }
-.rc-actions { display: flex; gap: 14px; color: #969799; font-size: 16px; }
+.rc-reaction.active { background: var(--rose-soft); outline: 1px solid var(--rose); }
+.rc-reaction.add { background: transparent; outline: 1px dashed var(--sub); }
+.rc-comment-count { color: var(--sub); font-size: 13px; cursor: pointer; }
+.rc-actions { display: flex; gap: 14px; color: var(--sub); font-size: 16px; }
 .rc-comments {
   margin-top: 8px;
-  background: #f7f8fa;
+  background: var(--bg-soft);
   border-radius: 8px;
   padding: 8px;
 }
 .rc-comment { font-size: 13px; line-height: 1.6; margin-bottom: 6px; word-break: break-word; }
-.rc-comment-input { background: #fff; border-radius: 8px; margin-top: 6px; }
+.rc-comment-main { color: var(--text); }
+.rc-comment-meta { color: var(--sub); font-size: 11px; }
+.rc-comment-del { margin-left: 8px; color: var(--sub); }
+.rc-comment-input { background: var(--card); border-radius: 8px; margin-top: 6px; }
 </style>

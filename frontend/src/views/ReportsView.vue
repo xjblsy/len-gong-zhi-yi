@@ -2,8 +2,15 @@
   <div class="reports page">
     <van-nav-bar title="糖度战报" left-arrow fixed placeholder @click-left="$router.back()" />
 
+    <van-tabs v-model:active="mode" class="rp-mode" @change="onModeChange">
+      <van-tab title="周报" name="week" />
+      <van-tab title="年报" name="year" />
+    </van-tabs>
+
     <van-loading v-if="loading" class="r-loading" />
-    <template v-else>
+
+    <!-- 周报 -->
+    <template v-else-if="mode === 'week'">
       <div class="rp-card rp-head">
         <div class="rp-week">
           {{ data.week_start }} ~ {{ data.week_end }}
@@ -78,6 +85,52 @@
         />
       </div>
     </template>
+
+    <!-- 年报 -->
+    <template v-else>
+      <div class="rp-card rp-head">
+        <div class="rp-week">
+          {{ year }} 年度战报
+          <span class="rp-year-switch" @click="cycleYear">切换年份</span>
+        </div>
+      </div>
+
+      <div class="rp-card">
+        <div class="rp-title"><van-icon name="chart-trending-o" /> 全年糖度曲线</div>
+        <TrendChart v-if="yearData.months?.length" :data="yearData.months" />
+      </div>
+
+      <div class="rp-card">
+        <div class="rp-title"><van-icon name="medal-o" /> 年度糖王榜</div>
+        <div v-if="yearData.top?.length">
+          <div v-for="t in yearData.top.slice(0, 10)" :key="t.user.id" class="rp-row">
+            <span class="rp-rank" :class="'rank-' + Math.min(t.rank, 3)">{{ t.rank }}</span>
+            <UserAvatar :src="t.user.avatar_url" :name="t.user.nickname" :size="30" />
+            <span class="rp-name">{{ t.user.display_name || t.user.nickname }}</span>
+            <span class="rp-val">+{{ t.points }}</span>
+          </div>
+        </div>
+        <div v-else class="rp-empty">这一年还没有糖度入账</div>
+      </div>
+
+      <div class="rp-card">
+        <div class="rp-title"><van-icon name="notes-o" /> 年度数据</div>
+        <van-grid :column-num="3" :border="false">
+          <van-grid-item>
+            <div class="rp-num">{{ yearData.stats?.points }}</div>
+            <div class="rp-label">总加糖度</div>
+          </van-grid-item>
+          <van-grid-item>
+            <div class="rp-num">{{ yearData.stats?.records }}</div>
+            <div class="rp-label">收录记录</div>
+          </van-grid-item>
+          <van-grid-item>
+            <div class="rp-num">{{ yearData.stats?.photos }}</div>
+            <div class="rp-label">收录照片</div>
+          </van-grid-item>
+        </van-grid>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -86,11 +139,16 @@ import { onMounted, ref } from 'vue'
 import { showToast } from 'vant'
 import { api } from '../api'
 import UserAvatar from '../components/UserAvatar.vue'
+import TrendChart from '../components/TrendChart.vue'
 
 const loading = ref(true)
+const mode = ref('week')
 const data = ref({ week_start: '', week_end: '', top3: [], gain_star: null, hottest: null, stats: {} })
 const snapshot = ref(false)
 const history = ref([])
+const years = ref([])
+const year = ref(new Date().getFullYear())
+const yearData = ref({ months: [], top: [], stats: {} })
 
 async function loadWeek(weekStart) {
   loading.value = true
@@ -105,11 +163,39 @@ async function loadWeek(weekStart) {
   }
 }
 
+async function loadYear() {
+  loading.value = true
+  try {
+    yearData.value = await api('/reports/yearly/' + year.value)
+  } catch (e) {
+    showToast(e.message)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function onModeChange() {
+  if (mode.value === 'year') await loadYear()
+  else await loadWeek(null)
+}
+
+function cycleYear() {
+  if (!years.value.length) return
+  const idx = years.value.indexOf(year.value)
+  year.value = years.value[(idx + 1) % years.value.length]
+  loadYear()
+}
+
 onMounted(async () => {
   await loadWeek(null)
   try {
-    const h = await api('/reports/history')
+    const [h, y] = await Promise.all([api('/reports/history'), api('/reports/years')])
     history.value = h.items
+    years.value = y.years
+    if (years.value.includes(year.value)) {
+      // 预取年报，切换时秒开
+      yearData.value = await api('/reports/yearly/' + year.value)
+    }
   } catch (e) {
     /* 忽略 */
   }
@@ -118,8 +204,9 @@ onMounted(async () => {
 
 <style scoped>
 .r-loading { display: block; margin: 60px auto; }
+.rp-mode { background: var(--card); }
 .rp-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   margin: 10px 12px;
   padding: 14px;
@@ -135,14 +222,23 @@ onMounted(async () => {
   margin-left: 8px;
   font-weight: 400;
 }
-.rp-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: #323233; }
+.rp-year-switch {
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  padding: 1px 8px;
+  margin-left: 8px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.rp-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: var(--text); }
 .rp-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .rp-rank {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #f2f3f5;
-  color: #969799;
+  background: var(--chip);
+  color: var(--sub);
   font-size: 12px;
   font-weight: 700;
   display: flex;
@@ -152,12 +248,12 @@ onMounted(async () => {
 .rp-rank.rank-1 { background: #ffd700; color: #7a5b00; }
 .rp-rank.rank-2 { background: #d8dbe0; color: #4a4f57; }
 .rp-rank.rank-3 { background: #e8b48a; color: #7a4a1f; }
-.rp-name { flex: 1; font-size: 14px; }
-.rp-val { font-weight: 700; color: #eb5a77; }
+.rp-name { flex: 1; font-size: 14px; color: var(--text); }
+.rp-val { font-weight: 700; color: var(--rose); }
 .rp-val.down { color: #07c160; }
-.rp-empty { color: #969799; font-size: 13px; }
-.rp-hot-content { font-size: 14px; line-height: 1.5; }
-.rp-hot-sub { color: #969799; font-size: 12px; margin-top: 6px; }
+.rp-empty { color: var(--sub); font-size: 13px; }
+.rp-hot-content { font-size: 14px; line-height: 1.5; color: var(--text); }
+.rp-hot-sub { color: var(--sub); font-size: 12px; margin-top: 6px; }
 .rp-num { font-size: 22px; font-weight: 700; color: #e0486a; }
-.rp-label { font-size: 12px; color: #969799; margin-top: 2px; }
+.rp-label { font-size: 12px; color: var(--sub); margin-top: 2px; }
 </style>

@@ -22,19 +22,9 @@
           clearable
           @update:model-value="reload"
         />
-        <van-popover placement="bottom-end" theme="dark" :show-arrow="false">
-          <template #reference>
-            <van-button size="small" plain type="primary" @click="openMemberFilter">
-              {{ memberFilterLabel }}
-            </van-button>
-          </template>
-          <div class="tl-member-pop">
-            <div class="tl-member-opt" @click="setMemberFilter(null)">全部成员</div>
-            <div v-for="m in members" :key="m.id" class="tl-member-opt" @click="setMemberFilter(m)">
-              {{ m.display_name || m.nickname }}
-            </div>
-          </div>
-        </van-popover>
+        <van-button size="small" plain type="primary" @click="showFilter = true">
+          筛选<span v-if="filterCount" class="tl-filter-dot"></span>
+        </van-button>
       </div>
     </div>
 
@@ -45,7 +35,34 @@
         :finished-text="items.length ? '没有更多史料了' : ''"
         @load="loadMore"
       >
-        <van-empty v-if="!items.length && finished" description="还没有记录，发一条吧" />
+        <template v-if="!items.length && finished && !hasActiveFilter">
+          <div class="tl-cards">
+            <div v-if="onThisDay.length" class="tl-card tl-card-memory">
+              <div class="tl-card-title">📅 那年今日</div>
+              <div v-for="r in onThisDay.slice(0, 3)" :key="r.id" class="tl-memory-item">
+                <span class="tl-memory-year">{{ yearsAgo(r) }} 年前</span>
+                <span class="tl-memory-text">{{ shortText(r.content) }}</span>
+              </div>
+            </div>
+
+            <div v-if="anniversaries.length" class="tl-card tl-card-anni">
+              <div class="tl-card-title">🎂 纪念日倒计时</div>
+              <div v-for="a in anniversaries.slice(0, 3)" :key="a.id" class="tl-anni-item">
+                <span class="tl-anni-days">
+                  {{ a.is_today ? '就是今天！' : a.days_until === 0 ? '就是今天！' : `还有 ${a.days_until} 天` }}
+                </span>
+                <span class="tl-anni-text">{{ a.title }} · {{ a.month }}月{{ a.day }}日<span v-if="a.years_label" class="tl-anni-year">{{ a.years_label }}</span></span>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <van-empty v-if="!items.length && finished && !onThisDay.length && !anniversaries.length" description="还没有记录，发一条吧" />
+
+        <template v-if="!items.length && finished && hasActiveFilter">
+          <van-empty description="没有符合筛选的记录" />
+        </template>
+
         <RecordCard
           v-for="r in items"
           :key="r.id"
@@ -60,11 +77,69 @@
     <div class="tl-fab" @click="$router.push('/publish')">
       <van-icon name="plus" size="26" />
     </div>
+
+    <van-popup v-model:show="showFilter" position="bottom" round class="tl-filter-pop">
+      <div class="tl-filter-body">
+        <h3>筛选</h3>
+        <div class="tl-filter-section">
+          <div class="tl-filter-label">按成员</div>
+          <div class="tl-chips">
+            <span class="tl-chip" :class="{ active: !memberFilter }" @click="memberFilter = null">全部</span>
+            <span
+              v-for="m in members"
+              :key="m.id"
+              class="tl-chip"
+              :class="{ active: memberFilter?.id === m.id }"
+              @click="memberFilter = m"
+            >
+              {{ m.display_name || m.nickname }}
+            </span>
+          </div>
+        </div>
+        <div class="tl-filter-section">
+          <div class="tl-filter-label">按地点</div>
+          <van-field v-model="locationFilter" placeholder="如：老地方火锅店" size="small" clearable class="tl-loc" />
+        </div>
+        <div class="tl-filter-section">
+          <div class="tl-filter-label">按事件时间</div>
+          <div class="tl-dates">
+            <van-cell :title="startDate || '开始日期'" is-link size="small" class="tl-date-cell" @click="showStartPicker = true" />
+            <span class="tl-date-sep">至</span>
+            <van-cell :title="endDate || '结束日期'" is-link size="small" class="tl-date-cell" @click="showEndPicker = true" />
+          </div>
+        </div>
+        <div class="tl-filter-actions">
+          <van-button block plain @click="clearFilter">清空筛选</van-button>
+          <van-button block type="primary" @click="applyFilter">确定</van-button>
+        </div>
+      </div>
+    </van-popup>
+
+    <van-popup v-model:show="showStartPicker" position="bottom" round>
+      <van-date-picker
+        v-model="startDateValues"
+        title="开始日期"
+        :min-date="new Date(2020, 0, 1)"
+        :max-date="new Date()"
+        @confirm="onStartConfirm"
+        @cancel="showStartPicker = false"
+      />
+    </van-popup>
+    <van-popup v-model:show="showEndPicker" position="bottom" round>
+      <van-date-picker
+        v-model="endDateValues"
+        title="结束日期"
+        :min-date="new Date(2020, 0, 1)"
+        :max-date="new Date()"
+        @confirm="onEndConfirm"
+        @cancel="showEndPicker = false"
+      />
+    </van-popup>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { api } from '../api'
 import RecordCard from '../components/RecordCard.vue'
@@ -86,14 +161,34 @@ const finished = ref(false)
 const activeTag = ref('')
 const keyword = ref('')
 const memberFilter = ref(null)
+const locationFilter = ref('')
+const startDate = ref('')
+const endDate = ref('')
+const showFilter = ref(false)
+const showStartPicker = ref(false)
+const showEndPicker = ref(false)
+const startDateValues = ref(['2026', '01', '01'])
+const endDateValues = ref(['2026', '12', '31'])
+const onThisDay = ref([])
+const anniversaries = ref([])
 
-const memberFilterLabel = computed(() => memberFilter.value?.nickname || '按成员')
+const filterCount = computed(
+  () =>
+    (memberFilter.value ? 1 : 0) +
+    (locationFilter.value.trim() ? 1 : 0) +
+    (startDate.value ? 1 : 0) +
+    (endDate.value ? 1 : 0)
+)
+const hasActiveFilter = computed(() => filterCount.value > 0)
 
 function baseParams() {
   const p = {}
   if (activeTag.value) p.tag = activeTag.value
   if (keyword.value.trim()) p.q = keyword.value.trim()
   if (memberFilter.value) p.member_id = memberFilter.value.id
+  if (locationFilter.value.trim()) p.location = locationFilter.value.trim()
+  if (startDate.value) p.start_date = startDate.value
+  if (endDate.value) p.end_date = endDate.value
   return p
 }
 
@@ -123,6 +218,9 @@ async function reload() {
   page.value = 1
   try {
     await fetchPage(1, false)
+    if (!hasActiveFilter.value && !keyword.value.trim() && !activeTag.value) {
+      loadSpecials()
+    }
   } catch (e) {
     showToast(e.message)
   } finally {
@@ -130,16 +228,21 @@ async function reload() {
   }
 }
 
+async function loadSpecials() {
+  try {
+    const [otd, ann] = await Promise.all([api('/records/on-this-day'), api('/anniversaries')])
+    onThisDay.value = otd.items
+    anniversaries.value = ann.items.filter((a) => a.days_until !== null && a.days_until <= 60)
+  } catch (e) {
+    /* 卡片加载失败不影响主列表 */
+  }
+}
+
 function onTagChange() {
   reload()
 }
 
-function setMemberFilter(m) {
-  memberFilter.value = m
-  reload()
-}
-
-async function openMemberFilter() {
+async function openMembers() {
   if (!members.value.length) {
     try {
       const data = await api('/members')
@@ -148,6 +251,43 @@ async function openMemberFilter() {
       showToast(e.message)
     }
   }
+}
+
+function applyFilter() {
+  showFilter.value = false
+  reload()
+}
+
+function clearFilter() {
+  memberFilter.value = null
+  locationFilter.value = ''
+  startDate.value = ''
+  endDate.value = ''
+  reload()
+}
+
+function fmtPicker(v) {
+  return `${v[0]}-${String(v[1]).padStart(2, '0')}-${String(v[2]).padStart(2, '0')}`
+}
+
+function onStartConfirm({ selectedValues }) {
+  startDate.value = fmtPicker(selectedValues)
+  showStartPicker.value = false
+}
+
+function onEndConfirm({ selectedValues }) {
+  endDate.value = fmtPicker(selectedValues)
+  showEndPicker.value = false
+}
+
+function yearsAgo(r) {
+  const y = r.happened_at ? new Date(r.happened_at).getFullYear() : null
+  return y ? new Date().getFullYear() - y : ''
+}
+
+function shortText(content) {
+  const s = (content || '').replace(/\s+/g, ' ')
+  return s.length > 30 ? s.slice(0, 30) + '…' : s
 }
 
 async function confirmDelete(r) {
@@ -171,16 +311,26 @@ function goEdit(r) {
   location.hash = '#/publish'
 }
 
-onMounted(reload)
+onMounted(() => {
+  openMembers()
+  reload()
+})
 </script>
 
 <style scoped>
-.nav-left { font-size: 14px; color: #eb5a77; }
-.tl-filter { background: #fff; padding: 0 12px 8px; }
+.nav-left { font-size: 14px; color: var(--rose); }
+.tl-filter { background: var(--card); padding: 0 12px 8px; }
 .tl-filter-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-.tl-search { flex: 1; background: #f6f7fb; border-radius: 8px; padding: 4px 10px; }
-.tl-member-pop { padding: 6px 0; max-height: 260px; overflow-y: auto; }
-.tl-member-opt { padding: 8px 20px; font-size: 14px; cursor: pointer; }
+.tl-search { flex: 1; background: var(--bg); border-radius: 8px; padding: 4px 10px; }
+.tl-filter-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rose);
+  margin-left: 4px;
+  vertical-align: middle;
+}
 .tl-fab {
   position: fixed;
   right: 20px;
@@ -196,4 +346,47 @@ onMounted(reload)
   box-shadow: 0 6px 14px rgba(235, 90, 119, 0.4);
   z-index: 10;
 }
+.tl-cards { padding: 8px 12px 0; }
+.tl-card {
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.tl-card-memory {
+  background: linear-gradient(135deg, rgba(247, 112, 98, 0.12), rgba(254, 81, 150, 0.12));
+  border: 1px solid rgba(235, 90, 119, 0.2);
+}
+.tl-card-anni {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(255, 160, 0, 0.08));
+  border: 1px solid rgba(255, 180, 0, 0.25);
+}
+.tl-card-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+.tl-memory-item { display: flex; gap: 8px; font-size: 13px; margin-bottom: 6px; align-items: baseline; }
+.tl-memory-year { color: var(--rose); font-weight: 600; flex-shrink: 0; }
+.tl-memory-text { color: var(--text); word-break: break-all; }
+.tl-anni-item { display: flex; gap: 8px; font-size: 13px; margin-bottom: 6px; align-items: baseline; }
+.tl-anni-days { color: #e6a23c; font-weight: 700; flex-shrink: 0; }
+.tl-anni-text { color: var(--text); }
+.tl-anni-year { color: var(--sub); font-size: 11px; margin-left: 6px; }
+.tl-filter-pop { background: var(--card); }
+.tl-filter-body { padding: 20px 16px 24px; }
+.tl-filter-body h3 { margin: 0 0 14px; }
+.tl-filter-section { margin-bottom: 14px; }
+.tl-filter-label { font-size: 13px; color: var(--sub); margin-bottom: 8px; }
+.tl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-chip {
+  background: var(--chip);
+  border-radius: 12px;
+  padding: 4px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+}
+.tl-chip.active { background: var(--rose-soft); color: var(--rose); outline: 1px solid var(--rose); }
+.tl-loc { background: var(--bg); border-radius: 8px; padding: 4px 10px; }
+.tl-dates { display: flex; align-items: center; gap: 6px; }
+.tl-date-cell { flex: 1; background: var(--bg); border-radius: 8px; }
+.tl-date-sep { color: var(--sub); font-size: 12px; }
+.tl-filter-actions { display: flex; gap: 10px; margin-top: 18px; }
+.tl-filter-actions .van-button { flex: 1; }
 </style>

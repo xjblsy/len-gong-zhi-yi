@@ -7,7 +7,17 @@ from fastapi.staticfiles import StaticFiles
 from . import config
 from .database import Base, SessionLocal, engine
 from .models import User
-from .routers import auth_routes, members, photos, rankings, records, reports
+from .routers import (
+    anniversaries,
+    auth_routes,
+    export,
+    members,
+    photos,
+    rankings,
+    records,
+    reports,
+    settings,
+)
 from .scheduler import start_scheduler
 from .security import hash_password
 
@@ -75,6 +85,9 @@ app.include_router(records.router, prefix="/api")
 app.include_router(rankings.router, prefix="/api")
 app.include_router(members.router, prefix="/api")
 app.include_router(reports.router, prefix="/api")
+app.include_router(anniversaries.router, prefix="/api")
+app.include_router(settings.router, prefix="/api")
+app.include_router(export.router, prefix="/api")
 
 # 一体部署模式：若 static_dist 存在（Azure 部署流程会拷入前端构建产物），
 # 则由后端直接托管前端页面；否则保持纯 API 模式（Docker/Nginx 部署不受影响）

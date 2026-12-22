@@ -31,6 +31,32 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   return data
 }
 
+export async function downloadFile(path, filename) {
+  const headers = {}
+  const t = getToken()
+  if (t) headers.Authorization = 'Bearer ' + t
+  const res = await fetch(BASE + '/api' + path, { headers })
+  if (!res.ok) {
+    let detail = '下载失败'
+    try {
+      const data = await res.json()
+      detail = data.detail || detail
+    } catch (e) {
+      /* 非 JSON */
+    }
+    throw new Error(detail)
+  }
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function fmtTime(iso) {
   if (!iso) return ''
   const d = new Date(iso)

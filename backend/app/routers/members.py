@@ -1,10 +1,13 @@
 import os
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from .. import config
 from ..database import get_db
 from ..models import PointsLog, Record, User
 from ..security import get_current_user
@@ -50,6 +53,42 @@ def member_detail(
     )
     profile["total_points"] = totals.get(target.id, 0)
     return {"user": profile}
+
+
+@router.get("/{user_id}/trend")
+def member_trend(
+    user_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """最近 12 个自然月（Asia/Shanghai）的糖度趋势，供成员主页曲线图使用"""
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    rows = (
+        db.query(PointsLog)
+        .outerjoin(Record, Record.id == PointsLog.record_id)
+        .filter(
+            PointsLog.user_id == user_id,
+            or_(PointsLog.record_id.is_(None), Record.deleted_at.is_(None)),
+        )
+        .all()
+    )
+    tz = ZoneInfo(config.LOCAL_TZ)
+    buckets = {}
+    for pl in rows:
+        local = pl.created_at.replace(tzinfo=timezone.utc).astimezone(tz)
+        key = f"{local.year}-{local.month:02d}"
+        buckets[key] = buckets.get(key, 0) + pl.points
+
+    now = datetime.now(tz)
+    items = []
+    for i in range(11, -1, -1):
+        y, m = now.year, now.month - i
+        while m <= 0:
+            y -= 1
+            m += 12
+        key = f"{y}-{m:02d}"
+        items.append({"month": key, "points": buckets.get(key, 0)})
+    return {"user": user_brief(target), "items": items}
 
 
 @router.get("/{user_id}/avatar")

@@ -8,14 +8,22 @@
       <div class="md-sub">@{{ profile.username }} · 总糖度 {{ profile.total_points }}</div>
     </div>
 
-    <van-tabs v-model:active="tab">
+    <van-tabs v-model:active="tab" @change="onTabChange">
       <van-tab title="TA 的记录" name="records" />
       <van-tab title="TA 的金句" name="quotes" />
       <van-tab title="我们的共同回忆" name="common" />
+      <van-tab title="糖度趋势" name="trend" />
       <van-tab title="加分明细" name="points" />
     </van-tabs>
 
-    <template v-if="tab !== 'points'">
+    <template v-if="tab === 'trend'">
+      <div class="md-trend">
+        <div class="md-trend-title">近 12 个月糖度趋势</div>
+        <TrendChart :data="trend" />
+      </div>
+    </template>
+
+    <template v-else-if="tab !== 'points'">
       <van-pull-refresh v-model="refreshing" @refresh="reload">
         <van-list
           v-model:loading="loadingList"
@@ -53,6 +61,7 @@ import { useRoute } from 'vue-router'
 import { showToast } from 'vant'
 import { api, fmtTime } from '../api'
 import RecordCard from '../components/RecordCard.vue'
+import TrendChart from '../components/TrendChart.vue'
 import UserAvatar from '../components/UserAvatar.vue'
 
 const route = useRoute()
@@ -62,6 +71,7 @@ const profile = reactive({ username: '', nickname: '', avatar_url: null, total_p
 const tab = ref('records')
 const items = ref([])
 const points = ref([])
+const trend = ref([])
 const page = ref(1)
 const pageSize = 10
 const loadingList = ref(false)
@@ -106,12 +116,33 @@ async function reload() {
     refreshing.value = false
     return
   }
+  if (tab.value === 'trend') {
+    try {
+      const data = await api('/members/' + memberId + '/trend')
+      trend.value = data.items
+    } catch (e) {
+      showToast(e.message)
+    }
+    refreshing.value = false
+    return
+  }
   try {
     await fetchPage(1, false)
   } catch (e) {
     showToast(e.message)
   } finally {
     refreshing.value = false
+  }
+}
+
+async function onTabChange() {
+  if (tab.value === 'points' || tab.value === 'trend') {
+    reload()
+  } else {
+    items.value = []
+    page.value = 1
+    finished.value = false
+    fetchPage(1, false).catch((e) => showToast(e.message))
   }
 }
 
@@ -142,27 +173,35 @@ export default {
 
 <style scoped>
 .md-header {
-  background: #fff;
+  background: var(--card);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   padding: 24px 0 16px;
 }
-.md-name { font-size: 20px; font-weight: 700; }
-.md-sub { color: #969799; font-size: 13px; }
+.md-name { font-size: 20px; font-weight: 700; color: var(--text); }
+.md-sub { color: var(--sub); font-size: 13px; }
+.md-trend {
+  background: var(--card);
+  margin: 10px 12px;
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+.md-trend-title { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: var(--text); }
 .md-points { padding: 10px 12px; }
 .md-point-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #fff;
+  background: var(--card);
   border-radius: 10px;
   padding: 10px 12px;
   margin-bottom: 8px;
 }
 .md-p-num {
-  color: #eb5a77;
+  color: var(--rose);
   font-weight: 700;
   font-size: 16px;
   flex-shrink: 0;
@@ -176,6 +215,7 @@ export default {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  color: var(--text);
 }
-.md-p-time { color: #969799; font-size: 11px; margin-top: 2px; }
+.md-p-time { color: var(--sub); font-size: 11px; margin-top: 2px; }
 </style>

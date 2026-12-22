@@ -8,6 +8,7 @@ const routes = [
   { path: '/reports', component: () => import('./views/ReportsView.vue'), meta: { auth: true } },
   { path: '/members', component: () => import('./views/MembersView.vue'), meta: { auth: true } },
   { path: '/members/:id', component: () => import('./views/MemberDetailView.vue'), meta: { auth: true } },
+  { path: '/gallery', component: () => import('./views/PhotoGalleryView.vue'), meta: { auth: true } },
   { path: '/recycle', component: () => import('./views/RecycleBinView.vue'), meta: { auth: true } },
   { path: '/settings', component: () => import('./views/SettingsView.vue'), meta: { auth: true } }
 ]

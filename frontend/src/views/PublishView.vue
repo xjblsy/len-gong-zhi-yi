@@ -126,6 +126,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, fmtFull } from '../api'
+import { burstConfetti } from '../confetti'
 
 const router = useRouter()
 
@@ -152,13 +153,57 @@ const dateValues = ref(['2026', '12', '05', '12', '00'])
 const isEdit = ref(false)
 const editId = ref(null)
 
+/** 客户端压缩：最长边 1920、JPEG 质量 0.85；比原图小才替换（省流量省磁盘） */
+function compressImage(file) {
+  return new Promise((resolve) => {
+    if (!file || !file.type.startsWith('image/') || file.type === 'image/gif') return resolve(file)
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const maxSide = 1920
+        let { width: w, height: h } = img
+        const scale = Math.min(1, maxSide / Math.max(w, h))
+        w = Math.round(w * scale)
+        h = Math.round(h * scale)
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(img, 0, 0, w, h)
+        URL.revokeObjectURL(url)
+        canvas.toBlob((blob) => {
+          if (blob && blob.size < file.size) {
+            resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }))
+          } else {
+            resolve(file)
+          }
+        }, 'image/jpeg', 0.85)
+      } catch (e) {
+        URL.revokeObjectURL(url)
+        resolve(file)
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(file)
+    }
+    img.src = url
+  })
+}
+
 async function afterRead(item) {
   try {
+    item.status = 'uploading'
+    const compressed = await compressImage(item.file)
     const fd = new FormData()
-    fd.append('file', item.file)
+    fd.append('file', compressed)
     const data = await api('/photos', { method: 'POST', form: fd })
     item.url = data.thumb_url
     photoIdList.value.push(data.id)
+    item.status = 'done'
   } catch (e) {
     showToast(e.message)
     item.status = 'failed'
@@ -207,6 +252,7 @@ async function submit() {
     } else {
       await api('/records', { method: 'POST', body })
       showToast(`已发布，每位关联成员 +${pts} 糖度`)
+      burstConfetti()
     }
     localStorage.removeItem('edit_record')
     router.replace('/')
@@ -264,16 +310,17 @@ onMounted(async () => {
 .p-upload { padding: 12px 16px; }
 .p-members { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
 .p-member {
-  background: #f2f3f5;
+  background: var(--chip);
   border-radius: 12px;
   padding: 3px 10px;
   font-size: 13px;
   cursor: pointer;
+  color: var(--text);
 }
 .p-member.selected {
-  background: #fff0f3;
-  color: #eb5a77;
-  outline: 1px solid #eb5a77;
+  background: var(--rose-soft);
+  color: var(--rose);
+  outline: 1px solid var(--rose);
 }
 .p-submit { margin: 24px 16px; }
 .p-pop-body { padding: 20px 16px; }

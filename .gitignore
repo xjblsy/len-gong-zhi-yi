@@ -15,6 +15,9 @@ backend/smoke_data/
 backend/smoke_uploads/
 backend/verify_data/
 backend/verify_uploads/
+backend/aztest_data/
+backend/fresh_data/
+backend/fresh2_data/
 data/
 uploads/
 
@@ -27,4 +30,5 @@ certs/
 # 部署打包产物
 deploy-pkg/
 *.tar.gz
+*.zip
 backend/static_dist/

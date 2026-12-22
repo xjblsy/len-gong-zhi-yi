@@ -42,7 +42,7 @@ onMounted(async () => {
   padding: 14px 12px;
 }
 .m-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   padding: 16px 8px;
   display: flex;
@@ -51,6 +51,6 @@ onMounted(async () => {
   gap: 6px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
-.m-name { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.m-points { font-size: 12px; color: #ff4757; }
+.m-name { font-size: 14px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.m-points { font-size: 12px; color: var(--rose); }
 </style>

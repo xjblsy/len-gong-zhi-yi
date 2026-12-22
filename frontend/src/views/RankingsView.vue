@@ -76,7 +76,7 @@ onMounted(load)
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   padding: 12px;
   margin-bottom: 8px;
@@ -86,8 +86,8 @@ onMounted(load)
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #f2f3f5;
-  color: #969799;
+  background: var(--chip);
+  color: var(--sub);
   font-size: 13px;
   font-weight: 700;
   display: flex;
@@ -99,8 +99,8 @@ onMounted(load)
 .rk-rank.rank-2 { background: #d8dbe0; color: #4a4f57; }
 .rk-rank.rank-3 { background: #e8b48a; color: #7a4a1f; }
 .rk-info { flex: 1; min-width: 0; }
-.rk-name { font-weight: 600; font-size: 15px; }
-.rk-total { color: #969799; font-size: 12px; margin-top: 2px; }
-.rk-points { font-size: 17px; font-weight: 700; color: #eb5a77; }
+.rk-name { font-weight: 600; font-size: 15px; color: var(--text); }
+.rk-total { color: var(--sub); font-size: 12px; margin-top: 2px; }
+.rk-points { font-size: 17px; font-weight: 700; color: var(--rose); }
 .rk-points.total { color: #e0486a; }
 </style>

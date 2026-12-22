@@ -95,3 +95,23 @@ class ReportSnapshot(Base):
     week_start = Column(String(10), unique=True, index=True, nullable=False)  # 周一日期 YYYY-MM-DD
     data = Column(Text, nullable=False)  # JSON
     created_at = Column(DateTime, default=utcnow)
+
+
+class Anniversary(Base):
+    """纪念日：每年重复（月-日），可选起始年份用于展示「第 N 年」"""
+    __tablename__ = "anniversaries"
+    id = Column(Integer, primary_key=True)
+    title = Column(String(100), nullable=False)
+    month = Column(Integer, nullable=False)  # 1-12
+    day = Column(Integer, nullable=False)  # 1-31
+    year = Column(Integer, nullable=True)  # 起始年份（可选）
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=utcnow)
+
+
+class SiteSetting(Base):
+    """站点开关等运行时设置（键值对），如 registration_enabled"""
+    __tablename__ = "site_settings"
+    key = Column(String(50), primary_key=True)
+    value = Column(String(255), nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)

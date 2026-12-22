@@ -6,13 +6,53 @@ from sqlalchemy.orm import Session
 
 from .. import config
 from ..database import get_db
-from ..models import Photo, User
+from ..models import Photo, Record, User
 from ..security import get_current_user
+from ..serializers import iso_utc, user_brief
 from ..utils_images import save_photo
 
 router = APIRouter(prefix="/photos", tags=["photos"])
 
 ALLOWED_EXT = (".jpg", ".jpeg", ".png", ".webp", ".gif")
+
+
+@router.get("/gallery")
+def gallery(
+    page: int = 1,
+    page_size: int = 60,
+    author_id: int | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """相册模式：有效记录的照片按时间倒序分页（可按上传者筛选）"""
+    query = (
+        db.query(Photo, Record)
+        .join(Record, Record.id == Photo.record_id)
+        .filter(Record.deleted_at.is_(None))
+    )
+    if author_id:
+        query = query.filter(Record.author_id == author_id)
+    total = query.count()
+    rows = (
+        query.order_by(Photo.created_at.desc(), Photo.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    items = []
+    for p, rec in rows:
+        author = db.get(User, rec.author_id)
+        items.append(
+            {
+                "id": p.id,
+                "file_url": f"/api/photos/{p.id}/file",
+                "thumb_url": f"/api/photos/{p.id}/thumb",
+                "record_id": rec.id,
+                "created_at": iso_utc(p.created_at),
+                "author": user_brief(author) if author else None,
+            }
+        )
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @router.post("")

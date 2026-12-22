@@ -45,3 +45,14 @@ class FixIn(BaseModel):
     user_id: int
     points: int = Field(ge=-999, le=999)
     reason: Optional[str] = Field(default=None, max_length=255)
+
+
+class AnniversaryIn(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    month: int = Field(ge=1, le=12)
+    day: int = Field(ge=1, le=31)
+    year: Optional[int] = Field(default=None, ge=1900, le=2100)
+
+
+class SettingIn(BaseModel):
+    value: str = Field(min_length=1, max_length=255)

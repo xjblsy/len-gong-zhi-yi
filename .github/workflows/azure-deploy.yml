@@ -37,3 +37,20 @@ jobs:
           app-name: 'jiyingshe'  # 与你在 Azure 创建的 App Service 名称一致
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: backend
+
+      - name: 冒烟测试（部署后验证线上可访问）
+        if: ${{ env.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
+        env:
+          AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+        run: |
+          # F1 冷启动较慢，最多重试 12 次 × 15 秒
+          for i in $(seq 1 12); do
+            if curl -fsS https://jiyingshe.azurewebsites.net/ | grep -q '九一集英社'; then
+              echo "冒烟测试通过（第 $i 次尝试）"
+              exit 0
+            fi
+            echo "第 $i 次尚未就绪，15 秒后重试……"
+            sleep 15
+          done
+          echo "冒烟测试失败：部署后 3 分钟内首页仍未就绪"
+          exit 1

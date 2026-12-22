@@ -10,7 +10,7 @@ from .. import config
 from ..database import get_db
 from ..models import Comment, Photo, PointsLog, Reaction, Record, ReportSnapshot, User
 from ..security import get_current_user
-from ..serializers import user_brief
+from ..serializers import enrich_display, user_brief
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -132,6 +132,88 @@ def report_history(user: User = Depends(get_current_user), db: Session = Depends
             for s in snaps
         ]
     }
+
+
+@router.get("/years")
+def report_years(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """年度战报可选年份：最早记录年份到今年"""
+    first = db.query(Record).order_by(Record.created_at.asc()).first()
+    last = db.query(Record).order_by(Record.created_at.desc()).first()
+    cur = datetime.now(ZoneInfo(config.LOCAL_TZ)).year
+    lo = first.created_at.year if first else cur
+    hi = max(last.created_at.year if last else cur, cur)
+    return {"years": list(range(lo, hi + 1))}
+
+
+@router.get("/yearly/{year}")
+def yearly_report(
+    year: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """年度战报：按记录发布时间（created_at）统计每月糖度/记录/照片 + 年度个人榜"""
+    tz = ZoneInfo(config.LOCAL_TZ)
+
+    def month_utc_range(y: int, m: int):
+        start_local = datetime(y, m, 1, tzinfo=tz)
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        end_local = datetime(ny, nm, 1, tzinfo=tz)
+        return (
+            start_local.astimezone(timezone.utc).replace(tzinfo=None),
+            end_local.astimezone(timezone.utc).replace(tzinfo=None),
+        )
+
+    months = []
+    for m in range(1, 13):
+        s, e = month_utc_range(year, m)
+        pts = (
+            db.query(func.sum(PointsLog.points))
+            .outerjoin(Record, Record.id == PointsLog.record_id)
+            .filter(
+                PointsLog.created_at >= s,
+                PointsLog.created_at < e,
+                or_(PointsLog.record_id.is_(None), Record.deleted_at.is_(None)),
+            )
+            .scalar()
+        )
+        recs = (
+            db.query(Record)
+            .filter(Record.created_at >= s, Record.created_at < e, Record.deleted_at.is_(None))
+            .count()
+        )
+        phs = db.query(Photo).filter(Photo.created_at >= s, Photo.created_at < e).count()
+        months.append(
+            {"month": f"{year}-{m:02d}", "points": int(pts or 0), "records": recs, "photos": phs}
+        )
+
+    s0, e0 = month_utc_range(year, 1)[0], month_utc_range(year, 12)[1]
+    rows = (
+        db.query(PointsLog.user_id, func.sum(PointsLog.points))
+        .outerjoin(Record, Record.id == PointsLog.record_id)
+        .filter(
+            PointsLog.created_at >= s0,
+            PointsLog.created_at < e0,
+            or_(PointsLog.record_id.is_(None), Record.deleted_at.is_(None)),
+        )
+        .group_by(PointsLog.user_id)
+        .all()
+    )
+    users = {u.id: u for u in db.query(User).all()}
+    top = [
+        {"user": user_brief(users[uid]), "points": int(pts or 0)}
+        for uid, pts in rows
+        if uid in users
+    ]
+    top.sort(key=lambda x: (-x["points"], x["user"]["id"]))
+    for i, d in enumerate(top, 1):
+        d["rank"] = i
+        d["user"]["display_name"] = d["user"]["nickname"]
+    enrich_display(db, [d["user"] for d in top])
+
+    stats = {
+        "points": sum(m["points"] for m in months),
+        "records": sum(m["records"] for m in months),
+        "photos": sum(m["photos"] for m in months),
+    }
+    return {"year": year, "months": months, "top": top, "stats": stats}
 
 
 @router.get("")

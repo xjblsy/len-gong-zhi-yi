@@ -70,24 +70,24 @@ onMounted(load)
   gap: 6px;
 }
 .rb-item {
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   margin: 10px 12px;
   padding: 12px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
-.rb-head { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.rb-time { color: #969799; font-size: 12px; margin-left: auto; }
+.rb-head { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.rb-time { color: var(--sub); font-size: 12px; margin-left: auto; }
 .rb-content {
   margin: 8px 0;
   font-size: 14px;
-  color: #646566;
+  color: var(--text);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.rb-meta { font-size: 12px; color: #eb5a77; margin-bottom: 8px; }
+.rb-meta { font-size: 12px; color: var(--rose); margin-bottom: 8px; }
 .rb-actions { display: flex; align-items: center; gap: 10px; }
-.rb-deleted-at { color: #969799; font-size: 12px; margin-left: auto; }
+.rb-deleted-at { color: var(--sub); font-size: 12px; margin-left: auto; }
 </style>
