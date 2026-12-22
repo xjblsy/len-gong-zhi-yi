@@ -11,15 +11,6 @@
       <van-icon name="arrow" color="#c8c9cc" />
     </div>
 
-    <van-cell-group inset title="邀请新成员">
-      <van-cell title="生成邀请码" label="邀请码发给朋友，凭码注册即可入社" is-link @click="generateInvites" />
-      <van-cell v-if="inviteCodes.length" :title="'最新邀请码（' + inviteCodes.length + ' 枚）'">
-        <template #label>
-          <div v-for="c in inviteCodes" :key="c" class="st-code" @click="copyCode(c)">{{ c }}</div>
-        </template>
-      </van-cell>
-    </van-cell-group>
-
     <van-cell-group inset title="账号">
       <van-cell title="更换头像" is-link>
         <van-uploader v-model="avatarList" :max-count="1" :max-size="5 * 1024 * 1024" :after-read="uploadAvatar" @oversize="showToast('头像不能超过 5MB')" />
@@ -79,7 +70,6 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const me = ref(auth.user || {})
-const inviteCodes = ref([])
 const avatarList = ref([])
 const showNickname = ref(false)
 const showPassword = ref(false)
@@ -88,21 +78,6 @@ const nickname = ref(auth.user?.nickname || '')
 const pw = reactive({ old: '', new1: '', new2: '' })
 const fix = reactive({ user_id: null, points: '', reason: '' })
 const members = ref([])
-
-async function generateInvites() {
-  try {
-    const data = await api('/invites', { method: 'POST', body: { count: 3, expires_days: 7 } })
-    inviteCodes.value = data.codes
-    showToast('已生成 3 枚邀请码')
-  } catch (e) {
-    showToast(e.message)
-  }
-}
-
-function copyCode(c) {
-  if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => showToast('已复制'))
-  else showToast(c)
-}
 
 async function uploadAvatar(item) {
   try {
@@ -189,16 +164,6 @@ onMounted(async () => {
 .st-info { flex: 1; }
 .st-name { font-size: 18px; font-weight: 700; }
 .st-sub { color: #969799; font-size: 12px; margin-top: 4px; }
-.st-code {
-  background: #f2f3f5;
-  border-radius: 6px;
-  padding: 4px 10px;
-  margin: 4px 0;
-  font-family: monospace;
-  font-size: 13px;
-  display: inline-block;
-  margin-right: 6px;
-}
 .st-logout { margin: 24px 16px; }
 .st-dialog-body { padding: 10px 16px 20px; }
 .st-fix-user { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -209,5 +174,5 @@ onMounted(async () => {
   font-size: 13px;
   cursor: pointer;
 }
-.st-member.selected { background: #ffeef0; color: #ee0a24; outline: 1px solid #ee0a24; }
+.st-member.selected { background: #fff0f3; color: #eb5a77; outline: 1px solid #eb5a77; }
 </style>

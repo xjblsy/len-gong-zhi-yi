@@ -36,7 +36,7 @@ const initial = computed(() => (props.name || '?').slice(0, 1))
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #e74c3c, #f39c12);
+  background: linear-gradient(135deg, #f77062, #fe5196);
   color: #fff;
   font-weight: 600;
 }

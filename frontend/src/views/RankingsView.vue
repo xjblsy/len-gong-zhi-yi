@@ -59,9 +59,9 @@ onMounted(load)
 <style scoped>
 .rk-banner {
   margin: 10px 12px 0;
-  background: linear-gradient(135deg, #fff5f5, #ffeef0);
-  border: 1px solid #ffd4d9;
-  color: #e74c3c;
+  background: linear-gradient(135deg, #fff5f7, #fff0f3);
+  border: 1px solid #ffd4dd;
+  color: #e0486a;
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 13px;
@@ -101,6 +101,6 @@ onMounted(load)
 .rk-info { flex: 1; min-width: 0; }
 .rk-name { font-weight: 600; font-size: 15px; }
 .rk-total { color: #969799; font-size: 12px; margin-top: 2px; }
-.rk-points { font-size: 17px; font-weight: 700; color: #ff4757; }
-.rk-points.total { color: #e74c3c; }
+.rk-points { font-size: 17px; font-weight: 700; color: #eb5a77; }
+.rk-points.total { color: #e0486a; }
 </style>

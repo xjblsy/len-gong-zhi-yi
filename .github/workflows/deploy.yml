@@ -1,4 +1,4 @@
-name: Build & Deploy
+name: "Build & Deploy"
 on:
   push:
     branches: [main]
@@ -23,8 +23,7 @@ jobs:
   deploy:
     needs: build-frontend
     runs-on: ubuntu-latest
-    # 在仓库 Secrets 中配置 DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY 后才执行
-    if: ${{ secrets.DEPLOY_HOST != '' }}
+    # 学校服务器自动部署（备用入口）。未配置 secret 时以下步骤全部跳过，不影响 push。
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -32,13 +31,16 @@ jobs:
           name: dist
           path: frontend/dist
       - uses: webfactory/ssh-agent@v0.9.0
+        if: ${{ secrets.DEPLOY_SSH_KEY != '' }}
         with:
           ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
       - name: Rsync frontend dist to server
+        if: ${{ secrets.DEPLOY_SSH_KEY != '' }}
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
           rsync -avz --delete frontend/dist/ ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/jiyingshe/frontend/dist/
       - name: Pull backend & restart
+        if: ${{ secrets.DEPLOY_SSH_KEY != '' }}
         run: |
           ssh ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} 'cd /opt/jiyingshe && git pull && docker compose up -d --build'

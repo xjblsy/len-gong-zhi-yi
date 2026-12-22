@@ -162,7 +162,7 @@ export default {
   margin-bottom: 8px;
 }
 .md-p-num {
-  color: #ff4757;
+  color: #eb5a77;
   font-weight: 700;
   font-size: 16px;
   flex-shrink: 0;

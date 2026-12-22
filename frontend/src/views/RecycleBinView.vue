@@ -87,7 +87,7 @@ onMounted(load)
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.rb-meta { font-size: 12px; color: #ff6b81; margin-bottom: 8px; }
+.rb-meta { font-size: 12px; color: #eb5a77; margin-bottom: 8px; }
 .rb-actions { display: flex; align-items: center; gap: 10px; }
 .rb-deleted-at { color: #969799; font-size: 12px; margin-left: auto; }
 </style>

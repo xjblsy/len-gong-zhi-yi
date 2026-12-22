@@ -9,12 +9,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon-192.png'],
       manifest: {
-        name: '集英社',
-        short_name: '集英社',
-        description: '集英社好友记忆站——照片、语录与糖度榜单',
+        name: '九一集英社',
+        short_name: '九一集英社',
+        description: '九一集英社好友记忆站——照片、语录与糖度榜单',
         lang: 'zh-CN',
-        theme_color: '#c0392b',
-        background_color: '#f7f8fa',
+        theme_color: '#eb5a77',
+        background_color: '#fdf4f6',
         display: 'standalone',
         start_url: '/',
         icons: [

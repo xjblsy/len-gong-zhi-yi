@@ -20,16 +20,6 @@ class User(Base):
     joined_at = Column(DateTime, default=utcnow)
 
 
-class InviteCode(Base):
-    __tablename__ = "invite_codes"
-    id = Column(Integer, primary_key=True)
-    code = Column(String(32), unique=True, index=True, nullable=False)
-    created_by = Column(Integer, nullable=True)
-    used_by = Column(Integer, nullable=True)
-    expires_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=utcnow)
-
-
 class Record(Base):
     __tablename__ = "records"
     id = Column(Integer, primary_key=True)

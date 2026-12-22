@@ -7,14 +7,14 @@ from fastapi.staticfiles import StaticFiles
 from . import config
 from .database import Base, SessionLocal, engine
 from .models import User
-from .routers import auth_routes, invites, members, photos, rankings, records, reports
+from .routers import auth_routes, members, photos, rankings, records, reports
 from .scheduler import start_scheduler
 from .security import hash_password
 
 logging.basicConfig(level=logging.INFO)
 
 app = FastAPI(
-    title="集英社 API",
+    title="九一集英社 API",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     redoc_url=None,
@@ -31,7 +31,7 @@ Base.metadata.create_all(bind=engine)
 
 
 def bootstrap():
-    """首次启动自动创建初始账号（用于登录后生成邀请码）"""
+    """首次启动自动创建初始账号（登录后改密，注册密钥由 REGISTER_KEY 环境变量提供）"""
     db = SessionLocal()
     try:
         if db.query(User).count() == 0:
@@ -45,8 +45,13 @@ def bootstrap():
             db.commit()
             logging.warning(
                 "已创建初始账号 %s（默认密码来自 BOOTSTRAP_PASSWORD 环境变量）。"
-                "请登录后立即修改密码，并在设置页生成邀请码邀请朋友。",
+                "请登录后立即修改密码。",
                 config.BOOTSTRAP_USERNAME,
+            )
+        if not config.REGISTER_KEY:
+            logging.warning(
+                "REGISTER_KEY 环境变量未配置：注册接口将拒绝所有注册请求。"
+                "请通过应用设置配置注册密钥后再邀请好友。"
             )
     finally:
         db.close()
@@ -65,7 +70,6 @@ except Exception:
     logging.exception("内置维护定时任务启动失败（不影响 API 服务）")
 
 app.include_router(auth_routes.router, prefix="/api")
-app.include_router(invites.router, prefix="/api")
 app.include_router(photos.router, prefix="/api")
 app.include_router(records.router, prefix="/api")
 app.include_router(rankings.router, prefix="/api")

@@ -271,9 +271,9 @@ onMounted(async () => {
   cursor: pointer;
 }
 .p-member.selected {
-  background: #ffeef0;
-  color: #ee0a24;
-  outline: 1px solid #ee0a24;
+  background: #fff0f3;
+  color: #eb5a77;
+  outline: 1px solid #eb5a77;
 }
 .p-submit { margin: 24px 16px; }
 .p-pop-body { padding: 20px 16px; }

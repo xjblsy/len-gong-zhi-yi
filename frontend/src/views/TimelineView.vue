@@ -1,6 +1,6 @@
 <template>
   <div class="timeline page">
-    <van-nav-bar title="集英社" fixed placeholder>
+    <van-nav-bar title="九一集英社" fixed placeholder>
       <template #left>
         <span class="nav-left" @click="$router.push('/reports')">战报</span>
       </template>
@@ -175,10 +175,10 @@ onMounted(reload)
 </script>
 
 <style scoped>
-.nav-left { font-size: 14px; color: #576b95; }
+.nav-left { font-size: 14px; color: #eb5a77; }
 .tl-filter { background: #fff; padding: 0 12px 8px; }
 .tl-filter-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-.tl-search { flex: 1; background: #f7f8fa; border-radius: 8px; padding: 4px 10px; }
+.tl-search { flex: 1; background: #f6f7fb; border-radius: 8px; padding: 4px 10px; }
 .tl-member-pop { padding: 6px 0; max-height: 260px; overflow-y: auto; }
 .tl-member-opt { padding: 8px 20px; font-size: 14px; cursor: pointer; }
 .tl-fab {
@@ -188,12 +188,12 @@ onMounted(reload)
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #ff6b81, #e74c3c);
+  background: linear-gradient(135deg, #f77062, #fe5196);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(231, 76, 60, 0.4);
+  box-shadow: 0 6px 14px rgba(235, 90, 119, 0.4);
   z-index: 10;
 }
 </style>

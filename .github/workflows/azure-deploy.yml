@@ -8,8 +8,6 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    # 未配置 AZURE_WEBAPP_PUBLISH_PROFILE secret 时跳过（仓库早期无凭据也能正常 push）
-    if: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +27,8 @@ jobs:
           ls backend/static_dist
 
       - name: 部署到 Azure App Service
+        # 未配置 secret 时仅跳过部署这一步（构建照常跑，保证 push 不报错）
+        if: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
         uses: azure/webapps-deploy@v3
         with:
           app-name: 'jiyingshe'  # 与你在 Azure 创建的 App Service 名称一致

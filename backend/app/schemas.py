@@ -23,11 +23,6 @@ class ResetPasswordIn(BaseModel):
     new_password: str = Field(min_length=6, max_length=100)
 
 
-class InviteIn(BaseModel):
-    count: int = Field(default=1, ge=1, le=50)
-    expires_days: Optional[int] = Field(default=7, ge=1, le=365)
-
-
 class RecordIn(BaseModel):
     content: str = Field(min_length=1, max_length=5000)
     points: int = Field(ge=1, le=999)

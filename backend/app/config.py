@@ -15,9 +15,12 @@ JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-me-in-prod")
 JWT_EXPIRE_DAYS = int(os.getenv("JWT_EXPIRE_DAYS", "7"))
 JWT_COOKIE = "jys_token"
 
-# 首次启动自动创建的初始账号（登录后立即修改密码并生成邀请码邀请朋友）
+# 首次启动自动创建的初始账号（登录后立即修改密码，把注册密钥发给好友）
 BOOTSTRAP_USERNAME = os.getenv("BOOTSTRAP_USERNAME", "shezhang")
 BOOTSTRAP_PASSWORD = os.getenv("BOOTSTRAP_PASSWORD", "jiyingshe-2026")
+
+# 注册密钥：注册接口只认这一个密钥（只发给好友），为空则注册不可用
+REGISTER_KEY = os.getenv("REGISTER_KEY", "")
 
 POINTS_MAX = int(os.getenv("POINTS_MAX", "999"))
 RECYCLE_DAYS = int(os.getenv("RECYCLE_DAYS", "7"))

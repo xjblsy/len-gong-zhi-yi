@@ -125,7 +125,7 @@ onMounted(async () => {
   padding: 14px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
-.rp-head { background: linear-gradient(135deg, #e74c3c, #ff6b81); color: #fff; text-align: center; }
+.rp-head { background: linear-gradient(135deg, #f77062, #fe5196); color: #fff; text-align: center; }
 .rp-week { font-size: 16px; font-weight: 600; }
 .rp-live {
   font-size: 11px;
@@ -153,11 +153,11 @@ onMounted(async () => {
 .rp-rank.rank-2 { background: #d8dbe0; color: #4a4f57; }
 .rp-rank.rank-3 { background: #e8b48a; color: #7a4a1f; }
 .rp-name { flex: 1; font-size: 14px; }
-.rp-val { font-weight: 700; color: #ff4757; }
+.rp-val { font-weight: 700; color: #eb5a77; }
 .rp-val.down { color: #07c160; }
 .rp-empty { color: #969799; font-size: 13px; }
 .rp-hot-content { font-size: 14px; line-height: 1.5; }
 .rp-hot-sub { color: #969799; font-size: 12px; margin-top: 6px; }
-.rp-num { font-size: 22px; font-weight: 700; color: #e74c3c; }
+.rp-num { font-size: 22px; font-weight: 700; color: #e0486a; }
 .rp-label { font-size: 12px; color: #969799; margin-top: 2px; }
 </style>

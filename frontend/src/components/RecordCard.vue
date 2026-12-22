@@ -149,10 +149,10 @@ async function sendComment() {
 <style scoped>
 .record-card {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 14px;
   margin: 10px 12px;
-  padding: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  padding: 14px;
+  box-shadow: 0 2px 10px rgba(235, 90, 119, 0.06);
 }
 .rc-header {
   display: flex;
@@ -164,7 +164,7 @@ async function sendComment() {
 .rc-time { color: #969799; font-size: 12px; margin-top: 2px; }
 .rc-tag { margin-left: auto; }
 .rc-points {
-  background: linear-gradient(135deg, #ff6b81, #ff4757);
+  background: linear-gradient(135deg, #f77062, #fe5196);
   color: #fff;
   border-radius: 10px;
   padding: 1px 8px;
@@ -189,8 +189,8 @@ async function sendComment() {
 .rc-members-label { margin-right: 6px; }
 .rc-member {
   display: inline-block;
-  background: #f2f3f5;
-  color: #576b95;
+  background: #fff0f3;
+  color: #eb5a77;
   border-radius: 8px;
   padding: 1px 8px;
   margin: 2px 4px 2px 0;
@@ -211,7 +211,7 @@ async function sendComment() {
   font-size: 13px;
   cursor: pointer;
 }
-.rc-reaction.active { background: #ffeef0; outline: 1px solid #ff6b81; }
+.rc-reaction.active { background: #fff0f3; outline: 1px solid #eb5a77; }
 .rc-reaction.add { background: transparent; outline: 1px dashed #dcdee0; }
 .rc-comment-count { color: #969799; font-size: 13px; cursor: pointer; }
 .rc-actions { display: flex; gap: 14px; color: #969799; font-size: 16px; }
