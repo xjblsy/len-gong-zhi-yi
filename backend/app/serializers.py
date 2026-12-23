@@ -76,8 +76,8 @@ def record_json(db: Session, r: Record, me_id: int, with_comments: bool = False)
         "photos": [
             {
                 "id": p.id,
-                "file_url": f"/api/photos/{p.id}/file",
-                "thumb_url": f"/api/photos/{p.id}/thumb",
+                "file_url": f"/api/photos/{p.id}/file?v=2",
+                "thumb_url": f"/api/photos/{p.id}/thumb?v=2",
             }
             for p in photos
         ],

@@ -194,7 +194,21 @@ function compressImage(file) {
   })
 }
 
-async function afterRead(item) {
+/* 上传并发池：最多 3 张同时压缩+上传，避免多图同时处理卡住主线程和服务器 */
+const uploadQueue = []
+let uploading = 0
+const MAX_CONCURRENT = 3
+
+function afterRead(item) {
+  uploadQueue.push(item)
+  pumpUpload()
+}
+
+async function pumpUpload() {
+  if (uploading >= MAX_CONCURRENT) return
+  const item = uploadQueue.shift()
+  if (!item) return
+  uploading++
   try {
     item.status = 'uploading'
     const compressed = await compressImage(item.file)
@@ -208,6 +222,9 @@ async function afterRead(item) {
     showToast(e.message)
     item.status = 'failed'
     item.message = '上传失败'
+  } finally {
+    uploading--
+    pumpUpload()
   }
 }
 

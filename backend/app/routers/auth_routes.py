@@ -45,7 +45,7 @@ def _set_token_cookie(response: Response, token: str):
 
 
 @router.post("/register")
-async def register(
+def register(
     request: Request,
     response: Response,
     key: str = Form(..., min_length=1, max_length=100),
@@ -76,7 +76,7 @@ async def register(
 
     if avatar is not None and avatar.filename:
         try:
-            user.avatar_path = save_avatar(await avatar.read(), user.id)
+            user.avatar_path = save_avatar(avatar.file.read(), user.id)
         except Exception:
             raise HTTPException(status_code=400, detail="头像图片解析失败")
     db.commit()
@@ -144,13 +144,13 @@ def reset_password(
 
 
 @router.post("/avatar")
-async def upload_avatar(
+def upload_avatar(
     avatar: UploadFile = File(...),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     try:
-        user.avatar_path = save_avatar(await avatar.read(), user.id)
+        user.avatar_path = save_avatar(avatar.file.read(), user.id)
     except Exception:
         raise HTTPException(status_code=400, detail="头像图片解析失败")
     db.commit()

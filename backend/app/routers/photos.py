@@ -45,8 +45,8 @@ def gallery(
         items.append(
             {
                 "id": p.id,
-                "file_url": f"/api/photos/{p.id}/file",
-                "thumb_url": f"/api/photos/{p.id}/thumb",
+                "file_url": f"/api/photos/{p.id}/file{PHOTO_URL_V}",
+                "thumb_url": f"/api/photos/{p.id}/thumb{PHOTO_URL_V}",
                 "record_id": rec.id,
                 "created_at": iso_utc(p.created_at),
                 "author": user_brief(author) if author else None,
@@ -56,12 +56,13 @@ def gallery(
 
 
 @router.post("")
-async def upload_photo(
+def upload_photo(
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    data = await file.read()
+    # 同步端点：FastAPI 自动放线程池，PIL 压缩（CPU 密集）不阻塞事件循环
+    data = file.file.read()
     max_bytes = config.PHOTO_MAX_MB * 1024 * 1024
     if not data:
         raise HTTPException(status_code=400, detail="文件为空")
@@ -79,9 +80,14 @@ async def upload_photo(
     db.refresh(photo)
     return {
         "id": photo.id,
-        "file_url": f"/api/photos/{photo.id}/file",
-        "thumb_url": f"/api/photos/{photo.id}/thumb",
+        "file_url": f"/api/photos/{photo.id}/file{PHOTO_URL_V}",
+        "thumb_url": f"/api/photos/{photo.id}/thumb{PHOTO_URL_V}",
     }
+
+
+# 照片内容一经上传不再变化：缓存版本号 v2 用于缩略图升级后强制客户端刷新
+PHOTO_URL_V = "?v=2"
+PHOTO_CACHE = {"Cache-Control": "private, max-age=31536000, immutable"}
 
 
 def _serve(photo: Photo, kind: str):
@@ -90,7 +96,7 @@ def _serve(photo: Photo, kind: str):
     path = photo.file_path if kind == "file" else photo.thumb_path
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="文件缺失")
-    return FileResponse(path)
+    return FileResponse(path, headers=PHOTO_CACHE)
 
 
 @router.get("/{photo_id}/file")

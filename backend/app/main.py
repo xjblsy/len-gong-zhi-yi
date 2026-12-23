@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from . import config
@@ -36,6 +37,21 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 压缩 JSON/HTML/JS/CSS 传输（图片本身已是 JPEG 不会被压），F1 带宽有限收益明显
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+class CacheStaticFiles(StaticFiles):
+    """分级缓存：assets/ 带内容哈希可永久缓存；HTML/SW/图标等必须即时更新"""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if path.startswith("assets/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
 Base.metadata.create_all(bind=engine)
 
@@ -92,4 +108,4 @@ app.include_router(export.router, prefix="/api")
 # 一体部署模式：若 static_dist 存在（Azure 部署流程会拷入前端构建产物），
 # 则由后端直接托管前端页面；否则保持纯 API 模式（Docker/Nginx 部署不受影响）
 if config.STATIC_DIR.exists():
-    app.mount("/", StaticFiles(directory=str(config.STATIC_DIR), html=True), name="static")
+    app.mount("/", CacheStaticFiles(directory=str(config.STATIC_DIR), html=True), name="static")
