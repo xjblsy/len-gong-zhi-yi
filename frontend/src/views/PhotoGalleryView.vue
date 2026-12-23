@@ -23,7 +23,8 @@
       @load="loadMore"
     >
       <van-empty v-if="!items.length && finished" description="还没有照片，去发一条带图的记录吧" />
-      <div class="g-grid">
+      <!-- 网格密度按照片总数自适应：越多照片格子越小，一屏能看到更多 -->
+      <div class="g-grid" :class="'g-cols-' + gridCols" :style="{ gridTemplateColumns: 'repeat(' + gridCols + ', 1fr)' }">
         <div v-for="(p, i) in items" :key="p.id" class="g-cell" @click="preview(i)">
           <img
             :src="p.thumb_url"
@@ -52,6 +53,16 @@ const pageSize = 30
 const loadingList = ref(false)
 const finished = ref(false)
 const ratios = ref({})
+const totalCount = ref(0)
+
+/* 照片总数越多列数越多：<60 张 2 列（大图手账风）→ 60+ 3 列 → 200+ 4 列 → 500+ 5 列 */
+const gridCols = computed(() => {
+  const t = totalCount.value
+  if (t < 60) return 2
+  if (t < 200) return 3
+  if (t < 500) return 4
+  return 5
+})
 
 const authorLabel = computed(() => (authorFilter.value ? authorFilter.value.nickname : '按成员'))
 
@@ -79,6 +90,7 @@ async function fetchPage(p, append) {
   } else {
     items.value = data.items
   }
+  totalCount.value = data.total // 驱动网格列数自适应
   finished.value = items.value.length >= data.total
   return data
 }
@@ -138,6 +150,12 @@ onMounted(() => {
   gap: 16px 10px;
   padding: 14px 12px;
 }
+/* 密度自适应：列数越多，间距与拍立得边框越紧凑，照片本身占比更大 */
+.g-cols-3 { gap: 13px 9px; padding: 12px 10px; }
+.g-cols-4 { gap: 10px 7px; padding: 10px 8px; }
+.g-cols-5 { gap: 8px 6px; padding: 8px 6px; }
+.g-cols-4 .g-cell, .g-cols-5 .g-cell { padding: 3px 3px 7px; }
+.g-cols-5 .g-cell::before { top: -6px; height: 9px; }
 /* 手账风：拍立得小照片 + 胶带 + 随机倾斜 */
 .g-cell {
   position: relative;
