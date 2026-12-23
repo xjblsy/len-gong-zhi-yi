@@ -58,5 +58,10 @@ class AnniversaryIn(BaseModel):
     year: Optional[int] = Field(default=None, ge=1900, le=2100)
 
 
+class BirthdayIn(BaseModel):
+    month: Optional[int] = Field(default=None, ge=1, le=12)
+    day: Optional[int] = Field(default=None, ge=1, le=31)
+
+
 class SettingIn(BaseModel):
     value: str = Field(min_length=1, max_length=255)

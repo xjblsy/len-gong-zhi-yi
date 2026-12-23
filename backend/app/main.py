@@ -77,6 +77,7 @@ def bootstrap():
             )
         migrate_scores(db)
         migrate_photos(db)
+        migrate_birthdays(db)
         if not config.REGISTER_KEY:
             logging.warning(
                 "REGISTER_KEY 环境变量未配置：注册接口将拒绝所有注册请求。"
@@ -116,6 +117,16 @@ def migrate_photos(db):
             ") WHERE uploader_id IS NULL AND record_id IS NOT NULL"
         )
     )
+    db.commit()
+
+
+def migrate_birthdays(db):
+    """生日字段迁移（幂等）：users 表加 birthday_month / birthday_day 两列"""
+    cols = {row[1] for row in db.execute(text("PRAGMA table_info(users)"))}
+    if "birthday_month" not in cols:
+        db.execute(text("ALTER TABLE users ADD COLUMN birthday_month INTEGER"))
+    if "birthday_day" not in cols:
+        db.execute(text("ALTER TABLE users ADD COLUMN birthday_day INTEGER"))
     db.commit()
 
 

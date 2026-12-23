@@ -18,6 +18,8 @@ class User(Base):
     nickname = Column(String(50), nullable=False, index=True)  # 允许重复，展示时以 @username 区分
     avatar_path = Column(String(255), nullable=True)
     joined_at = Column(DateTime, default=utcnow)
+    birthday_month = Column(Integer, nullable=True)  # 生日月 1-12（全员可见，用于生日提醒）
+    birthday_day = Column(Integer, nullable=True)  # 生日日 1-31
 
 
 class Record(Base):

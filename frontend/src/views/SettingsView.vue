@@ -80,16 +80,13 @@
         <h3>纪念日管理</h3>
         <div class="st-ann-form">
           <van-field v-model="annForm.title" placeholder="名称，如：社团成立日" maxlength="100" />
-          <div class="st-ann-row">
-            <van-field
-              readonly
-              :model-value="annDateLabel"
-              label="日期"
-              is-link
-              @click="showAnnPicker = true"
-            />
-            <van-field v-model="annForm.year" type="digit" label="起始年" placeholder="选填" />
-          </div>
+          <van-field
+            readonly
+            :model-value="annDateLabel"
+            label="日期"
+            is-link
+            @click="showAnnPicker = true"
+          />
           <van-button size="small" type="primary" block @click="saveAnniversary">
             {{ editAnnId ? '保存修改' : '添加纪念日' }}
           </van-button>
@@ -151,7 +148,7 @@ const showAnn = ref(false)
 const showAnnPicker = ref(false)
 const annList = ref([])
 const editAnnId = ref(null)
-const annForm = reactive({ title: '', date: [], year: '' })
+const annForm = reactive({ title: '', date: [] })
 const annDateValues = ref(['01', '01'])
 
 const annDateLabel = computed(() =>
@@ -271,7 +268,6 @@ function editAnniversary(a) {
   editAnnId.value = a.id
   annForm.title = a.title
   annForm.date = [String(a.month).padStart(2, '0'), String(a.day).padStart(2, '0')]
-  annForm.year = a.year ? String(a.year) : ''
 }
 
 async function saveAnniversary() {
@@ -280,8 +276,7 @@ async function saveAnniversary() {
   const body = {
     title: annForm.title.trim(),
     month: parseInt(annForm.date[0], 10),
-    day: parseInt(annForm.date[1], 10),
-    year: annForm.year ? parseInt(annForm.year, 10) : null
+    day: parseInt(annForm.date[1], 10)
   }
   try {
     if (editAnnId.value) {
@@ -293,7 +288,6 @@ async function saveAnniversary() {
     }
     editAnnId.value = null
     annForm.title = ''
-    annForm.year = ''
     const data = await api('/anniversaries')
     annList.value = data.items
   } catch (e) {
@@ -313,7 +307,6 @@ async function removeAnniversary(a) {
     if (editAnnId.value === a.id) {
       editAnnId.value = null
       annForm.title = ''
-      annForm.year = ''
     }
     annList.value = annList.value.filter((x) => x.id !== a.id)
   } catch (e) {
@@ -370,8 +363,6 @@ onMounted(async () => {
 .st-ann-body { padding: 20px 16px 28px; max-height: 70vh; overflow-y: auto; }
 .st-ann-body h3 { margin: 0 0 14px; color: var(--text); }
 .st-ann-form { background: var(--bg-soft); border-radius: 10px; padding: 8px; margin-bottom: 12px; }
-.st-ann-row { display: flex; gap: 8px; align-items: center; }
-.st-ann-row .van-cell { background: transparent; }
 .st-ann-item {
   display: flex;
   align-items: center;

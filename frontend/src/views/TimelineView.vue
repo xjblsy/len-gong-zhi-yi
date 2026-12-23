@@ -28,6 +28,24 @@
       </div>
     </div>
 
+    <div v-if="reminders.length" class="tl-reminder">
+      <div class="tl-reminder-head">🔔 即将到来的日子</div>
+      <div
+        v-for="r in reminders"
+        :key="r.key"
+        class="tl-reminder-item"
+        :class="{ clickable: r.type === 'birthday' }"
+        @click="r.type === 'birthday' && $router.push('/members/' + r.user_id)"
+      >
+        <span class="tl-reminder-days">{{ r.is_today ? '就是今天！' : `还有 ${r.days_until} 天` }}</span>
+        <span class="tl-reminder-text">
+          <template v-if="r.type === 'birthday'">🎂 {{ r.title }}</template>
+          <template v-else>📅 {{ r.title }}</template>
+          · {{ r.month }}月{{ r.day }}日
+        </span>
+      </div>
+    </div>
+
     <van-pull-refresh v-model="refreshing" @refresh="reload">
       <van-list
         v-model:loading="loadingList"
@@ -44,20 +62,10 @@
                 <span class="tl-memory-text">{{ shortText(r.content) }}</span>
               </div>
             </div>
-
-            <div v-if="anniversaries.length" class="tl-card tl-card-anni">
-              <div class="tl-card-title">🎂 纪念日倒计时</div>
-              <div v-for="a in anniversaries.slice(0, 3)" :key="a.id" class="tl-anni-item">
-                <span class="tl-anni-days">
-                  {{ a.is_today ? '就是今天！' : a.days_until === 0 ? '就是今天！' : `还有 ${a.days_until} 天` }}
-                </span>
-                <span class="tl-anni-text">{{ a.title }} · {{ a.month }}月{{ a.day }}日<span v-if="a.years_label" class="tl-anni-year">{{ a.years_label }}</span></span>
-              </div>
-            </div>
           </div>
         </template>
 
-        <van-empty v-if="!items.length && finished && !onThisDay.length && !anniversaries.length" description="还没有记录，发一条吧" />
+        <van-empty v-if="!items.length && finished && !onThisDay.length" description="还没有记录，发一条吧" />
 
         <template v-if="!items.length && finished && hasActiveFilter">
           <van-empty description="没有符合筛选的记录" />
@@ -172,6 +180,35 @@ const startDateValues = ref(['2026', '01', '01'])
 const endDateValues = ref(['2026', '12', '31'])
 const onThisDay = ref([])
 const anniversaries = ref([])
+const birthdays = ref([])
+
+const reminders = computed(() => {
+  const list = []
+  for (const b of birthdays.value) {
+    list.push({
+      type: 'birthday',
+      key: 'b' + b.id,
+      title: `${b.display_name || b.nickname} 的生日`,
+      month: b.birthday.month,
+      day: b.birthday.day,
+      days_until: b.birthday.days_until,
+      is_today: b.birthday.is_today,
+      user_id: b.id
+    })
+  }
+  for (const a of anniversaries.value) {
+    list.push({
+      type: 'anni',
+      key: 'a' + a.id,
+      title: a.title,
+      month: a.month,
+      day: a.day,
+      days_until: a.days_until,
+      is_today: a.is_today
+    })
+  }
+  return list.sort((x, y) => x.days_until - y.days_until)
+})
 
 const filterCount = computed(
   () =>
@@ -262,9 +299,14 @@ useLiveRefresh(silentRefresh)
 
 async function loadSpecials() {
   try {
-    const [otd, ann] = await Promise.all([api('/records/on-this-day'), api('/anniversaries')])
+    const [otd, ann, bd] = await Promise.all([
+      api('/records/on-this-day'),
+      api('/anniversaries'),
+      api('/members/birthdays/upcoming?days=7')
+    ])
     onThisDay.value = otd.items
-    anniversaries.value = ann.items.filter((a) => a.days_until !== null && a.days_until <= 60)
+    anniversaries.value = ann.items.filter((a) => a.days_until !== null && a.days_until <= 7)
+    birthdays.value = bd.items
   } catch (e) {
     /* 卡片加载失败不影响主列表 */
   }
@@ -378,6 +420,20 @@ onMounted(() => {
   box-shadow: 0 6px 14px rgba(235, 90, 119, 0.4);
   z-index: 10;
 }
+/* 生日/纪念日提醒横幅：始终可见（不依赖列表是否为空） */
+.tl-reminder {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.12), rgba(255, 140, 120, 0.1));
+  border: 1px solid rgba(255, 170, 60, 0.3);
+  border-radius: 12px;
+  margin: 10px 12px 2px;
+  padding: 10px 12px;
+}
+.tl-reminder-head { font-size: 13px; font-weight: 700; color: #c77c1f; margin-bottom: 6px; }
+.tl-reminder-item { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 3px 0; }
+.tl-reminder-item.clickable { cursor: pointer; }
+.tl-reminder-item.clickable:active { opacity: 0.7; }
+.tl-reminder-days { color: #e6a23c; font-weight: 700; flex-shrink: 0; }
+.tl-reminder-text { color: var(--text); word-break: break-all; }
 .tl-cards { padding: 8px 12px 0; }
 .tl-card {
   border-radius: 14px;
@@ -390,14 +446,8 @@ onMounted(() => {
   transform: rotate(-0.6deg);
   position: relative;
 }
-.tl-card-anni {
-  background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(255, 160, 0, 0.08));
-  border: 1px solid rgba(255, 180, 0, 0.25);
-  transform: rotate(0.7deg);
-  position: relative;
-}
 /* 手账风：特殊卡片顶部一条胶带 */
-.tl-card-memory::before, .tl-card-anni::before {
+.tl-card-memory::before {
   content: '';
   position: absolute;
   top: -9px;
@@ -413,10 +463,6 @@ onMounted(() => {
 .tl-memory-item { display: flex; gap: 8px; font-size: 13px; margin-bottom: 6px; align-items: baseline; }
 .tl-memory-year { color: var(--rose); font-weight: 600; flex-shrink: 0; }
 .tl-memory-text { color: var(--text); word-break: break-all; }
-.tl-anni-item { display: flex; gap: 8px; font-size: 13px; margin-bottom: 6px; align-items: baseline; }
-.tl-anni-days { color: #e6a23c; font-weight: 700; flex-shrink: 0; }
-.tl-anni-text { color: var(--text); }
-.tl-anni-year { color: var(--sub); font-size: 11px; margin-left: 6px; }
 .tl-filter-pop { background: var(--card); }
 .tl-filter-body { padding: 20px 16px 24px; }
 .tl-filter-body h3 { margin: 0 0 14px; }
