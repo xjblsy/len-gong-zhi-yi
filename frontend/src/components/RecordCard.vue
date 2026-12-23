@@ -342,9 +342,9 @@ async function removeComment(c) {
   padding: 8px 4px 2px;
 }
 /* 数量自适应：1 张单列大图 / 2 张两列 / 4 张 2×2 / 其余三列 */
-.rc-photos.n1 { grid-template-columns: 1fr; }
-.rc-photos.n2 { grid-template-columns: repeat(2, 1fr); }
-.rc-photos.n4 { grid-template-columns: repeat(2, 1fr); }
+.rc-photos.n1 { grid-template-columns: 1fr; max-width: 80%; margin: 0 auto; }
+.rc-photos.n2 { grid-template-columns: repeat(2, 1fr); max-width: 88%; margin: 0 auto; }
+.rc-photos.n4 { grid-template-columns: repeat(2, 1fr); max-width: 88%; margin: 0 auto; }
 /* 手账风：每张照片都是一张拍立得，随机轻微倾斜 + 顶部胶带 */
 .rc-photo {
   position: relative;
