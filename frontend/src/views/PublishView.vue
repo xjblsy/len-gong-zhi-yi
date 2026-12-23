@@ -41,7 +41,7 @@
         v-model="form.points"
         type="digit"
         label="糖度分值"
-        placeholder="本次事件加多少分（1-999）"
+        placeholder="你的打分，其他成员可继续打分，最终取均值"
       />
       <van-cell
         title="事件时间"

@@ -12,7 +12,9 @@
         </div>
       </div>
       <van-tag v-if="record.tag" plain type="danger" class="rc-tag">{{ record.tag }}</van-tag>
-      <div class="rc-points" v-if="record.points > 0">+{{ record.points }}</div>
+      <div class="rc-points" v-if="record.points > 0" @click="openScores">
+        +{{ record.points }}<span v-if="record.score_count > 1" class="rc-points-n">·{{ record.score_count }}人</span>
+      </div>
     </div>
 
     <div class="rc-content">{{ record.content }}</div>
@@ -93,6 +95,41 @@
         </template>
       </van-field>
     </div>
+
+    <van-popup v-model:show="showScores" position="bottom" round class="rc-score-pop">
+      <div class="rc-score-body">
+        <h3 class="rc-score-title">糖度打分</h3>
+        <div class="rc-score-avg">
+          当前糖度 <b>+{{ record.points }}</b>
+          <span class="rc-score-sub">（{{ record.score_count }} 人打分的均值）</span>
+        </div>
+        <div class="rc-score-list">
+          <div v-for="s in record.scores" :key="s.user?.id" class="rc-score-item">
+            <span class="rc-score-name">{{ s.user?.nickname }}{{ s.mine ? '（我）' : '' }}</span>
+            <span class="rc-score-val">+{{ s.points }}</span>
+          </div>
+        </div>
+        <div class="rc-score-input-row">
+          <van-field
+            v-model="scoreInput"
+            type="digit"
+            label="我的打分"
+            placeholder="1-999"
+            size="small"
+            class="rc-score-input"
+          />
+          <van-button
+            size="small"
+            type="primary"
+            :loading="scoreSubmitting"
+            :disabled="!scoreValid"
+            @click="submitScore"
+          >
+            {{ myScore ? '改分' : '打分' }}
+          </van-button>
+        </div>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -109,6 +146,38 @@ const showComments = ref(false)
 const commentText = ref('')
 const comments = ref([])
 const activeEmoji = ref('❤️')
+const showScores = ref(false)
+const scoreInput = ref('')
+const scoreSubmitting = ref(false)
+
+const myScore = computed(() => props.record.scores?.find((s) => s.mine)?.points ?? null)
+const scoreValid = computed(() => {
+  const n = parseInt(scoreInput.value, 10)
+  return Number.isInteger(n) && n >= 1 && n <= 999
+})
+
+function openScores() {
+  scoreInput.value = myScore.value != null ? String(myScore.value) : ''
+  showScores.value = true
+}
+
+async function submitScore() {
+  if (!scoreValid.value) return
+  scoreSubmitting.value = true
+  try {
+    await api(`/records/${props.record.id}/scores`, {
+      method: 'POST',
+      body: { points: parseInt(scoreInput.value, 10) }
+    })
+    showScores.value = false
+    showToast('打分成功')
+    emit('refresh')
+  } catch (e) {
+    showToast(e.message)
+  } finally {
+    scoreSubmitting.value = false
+  }
+}
 
 /* 照片预览优化：1 张按原比例放大显示，2 张两列，4 张 2×2，其余三列拼贴 */
 const photosGridClass = computed(() => {
@@ -227,7 +296,37 @@ async function removeComment(c) {
   padding: 1px 8px;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
 }
+.rc-points-n { font-weight: 400; opacity: 0.9; font-size: 11px; }
+.rc-score-pop { background: var(--card); }
+.rc-score-body { padding: 20px 16px 24px; }
+.rc-score-title { margin: 0 0 12px; font-size: 16px; }
+.rc-score-avg { font-size: 14px; color: var(--text); margin-bottom: 12px; }
+.rc-score-avg b {
+  color: var(--rose);
+  font-size: 18px;
+  background: var(--rose-soft);
+  border-radius: 8px;
+  padding: 0 8px;
+  margin: 0 4px;
+}
+.rc-score-sub { color: var(--sub); font-size: 12px; }
+.rc-score-list { margin-bottom: 14px; max-height: 220px; overflow-y: auto; }
+.rc-score-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--bg-soft);
+  border-radius: 8px;
+  padding: 7px 12px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.rc-score-name { color: var(--text); }
+.rc-score-val { color: var(--rose); font-weight: 600; }
+.rc-score-input-row { display: flex; gap: 10px; align-items: center; }
+.rc-score-input { flex: 1; background: var(--bg); border-radius: 8px; }
 .rc-content {
   margin: 10px 0;
   font-size: 15px;

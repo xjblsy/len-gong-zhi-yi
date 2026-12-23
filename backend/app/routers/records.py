@@ -13,9 +13,10 @@ from ..models import (
     Reaction,
     Record,
     RecordMember,
+    RecordScore,
     User,
 )
-from ..schemas import CommentIn, ReactionIn, RecordIn
+from ..schemas import CommentIn, ReactionIn, RecordIn, ScoreIn
 from ..security import get_current_user
 from ..serializers import record_json
 
@@ -38,13 +39,30 @@ def _check_members(db: Session, member_ids: list) -> None:
         raise HTTPException(status_code=404, detail="存在无效成员")
 
 
+def _avg_points(db: Session, record_id: int) -> int:
+    """记录最终糖度：所有打分的均值（四舍五入）"""
+    db.flush()  # session autoflush=False，先把待写的打分落库再查询
+    rows = db.query(RecordScore.points).filter(RecordScore.record_id == record_id).all()
+    pts = [r[0] for r in rows]
+    return round(sum(pts) / len(pts)) if pts else 0
+
+
+def _sync_member_points(db: Session, rec: Record):
+    """按最新打分均值重写该记录的成员加分流水（榜单/战报/趋势据此计算）"""
+    avg = _avg_points(db, rec.id)
+    db.query(PointsLog).filter(PointsLog.record_id == rec.id).delete()
+    for uid, in db.query(RecordMember.user_id).filter(RecordMember.record_id == rec.id).all():
+        db.add(PointsLog(user_id=uid, record_id=rec.id, points=avg))
+
+
 def _rewrite_points(db: Session, rec: Record, member_ids: list):
-    """编辑记录时同步重算该记录的加分流水"""
+    """创建/编辑记录时重设关联成员，并按当前打分均值写入加分流水"""
     db.query(RecordMember).filter(RecordMember.record_id == rec.id).delete()
     db.query(PointsLog).filter(PointsLog.record_id == rec.id).delete()
+    avg = _avg_points(db, rec.id)
     for uid in dict.fromkeys(member_ids):
         db.add(RecordMember(record_id=rec.id, user_id=uid))
-        db.add(PointsLog(user_id=uid, record_id=rec.id, points=rec.points))
+        db.add(PointsLog(user_id=uid, record_id=rec.id, points=avg))
 
 
 def _attach_photos(db: Session, rec: Record, photo_ids: list):
@@ -190,13 +208,14 @@ def create_record(
     rec = Record(
         author_id=user.id,
         content=data.content,
-        points=data.points,
+        points=data.points,  # 发布者自己的打分（即其初始分值）
         happened_at=data.happened_at or datetime.now(),
         location_name=data.location_name,
         tag=data.tag or None,
     )
     db.add(rec)
     db.flush()
+    db.add(RecordScore(record_id=rec.id, user_id=user.id, points=data.points))
     _rewrite_points(db, rec, data.member_ids)
     _attach_photos(db, rec, data.photo_ids)
     db.commit()
@@ -220,11 +239,46 @@ def update_record(
     rec.happened_at = data.happened_at or rec.happened_at
     rec.location_name = data.location_name
     rec.tag = data.tag or None
+    # 编辑者修改分值 = 修改自己的打分（发布者编辑即改自己的初始打分）
+    my_score = (
+        db.query(RecordScore)
+        .filter(RecordScore.record_id == rec.id, RecordScore.user_id == user.id)
+        .first()
+    )
+    if my_score:
+        my_score.points = data.points
+    else:
+        db.add(RecordScore(record_id=rec.id, user_id=user.id, points=data.points))
     _rewrite_points(db, rec, data.member_ids)
     _attach_photos(db, rec, data.photo_ids)
     db.commit()
     db.refresh(rec)
     return record_json(db, rec, user.id, with_comments=True)
+
+
+@router.post("/{record_id}/scores")
+def score_record(
+    record_id: int,
+    data: ScoreIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """给记录打糖度分：每人一条（重复打分即修改自己的分），最终糖度取所有打分均值"""
+    rec = _load_record(db, record_id)
+    if rec.deleted_at:
+        raise HTTPException(status_code=400, detail="记录在回收站中")
+    existing = (
+        db.query(RecordScore)
+        .filter(RecordScore.record_id == rec.id, RecordScore.user_id == user.id)
+        .first()
+    )
+    if existing:
+        existing.points = data.points
+    else:
+        db.add(RecordScore(record_id=rec.id, user_id=user.id, points=data.points))
+    _sync_member_points(db, rec)
+    db.commit()
+    return record_json(db, rec, user.id)
 
 
 @router.delete("/{record_id}")

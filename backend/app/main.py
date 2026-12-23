@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config
 from .database import Base, SessionLocal, engine
-from .models import User
+from .models import Record, RecordScore, User
 from .routers import (
     anniversaries,
     auth_routes,
@@ -74,6 +74,7 @@ def bootstrap():
                 "请登录后立即修改密码。",
                 config.BOOTSTRAP_USERNAME,
             )
+        migrate_scores(db)
         if not config.REGISTER_KEY:
             logging.warning(
                 "REGISTER_KEY 环境变量未配置：注册接口将拒绝所有注册请求。"
@@ -81,6 +82,20 @@ def bootstrap():
             )
     finally:
         db.close()
+
+
+def migrate_scores(db):
+    """打分系统迁移：把历史记录的分值转为发布者的打分（幂等，仅补缺失）"""
+    rows = db.query(Record).filter(Record.points > 0).all()
+    for rec in rows:
+        exists = (
+            db.query(RecordScore)
+            .filter(RecordScore.record_id == rec.id, RecordScore.user_id == rec.author_id)
+            .first()
+        )
+        if not exists:
+            db.add(RecordScore(record_id=rec.id, user_id=rec.author_id, points=rec.points))
+    db.commit()
 
 
 # 辅助逻辑失败不能拖垮主进程：F1 免费层修复一次要等配额重置，代价极高

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 
 from .database import Base
 
@@ -39,6 +39,17 @@ class RecordMember(Base):
     id = Column(Integer, primary_key=True)
     record_id = Column(Integer, ForeignKey("records.id"), index=True, nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+
+
+class RecordScore(Base):
+    """成员对记录的糖度打分：每人一条（可修改），记录最终糖度 = 所有打分均值"""
+    __tablename__ = "record_scores"
+    id = Column(Integer, primary_key=True)
+    record_id = Column(Integer, ForeignKey("records.id"), index=True, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=False)
+    points = Column(Integer, nullable=False)
+    created_at = Column(DateTime, default=utcnow)
+    __table_args__ = (UniqueConstraint("record_id", "user_id", name="uq_record_score_user"),)
 
 
 class Photo(Base):

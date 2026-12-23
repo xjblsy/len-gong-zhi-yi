@@ -41,6 +41,10 @@ class ReactionIn(BaseModel):
     emoji: str = Field(min_length=1, max_length=16)
 
 
+class ScoreIn(BaseModel):
+    points: int = Field(ge=1, le=999)
+
+
 class FixIn(BaseModel):
     user_id: int
     points: int = Field(ge=-999, le=999)

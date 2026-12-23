@@ -192,12 +192,21 @@ function baseParams() {
   return p
 }
 
+/* 请求序号：reload 使在途的 loadMore 响应失效，避免替换与追加竞态造成重复 */
+let fetchSeq = 0
+
 async function fetchPage(p, append) {
+  const my = ++fetchSeq
   const data = await api(
     '/records?page=' + p + '&page_size=' + pageSize + Object.entries(baseParams()).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')
   )
-  if (append) items.value.push(...data.items)
-  else items.value = data.items
+  if (my !== fetchSeq) return null // 过期响应，丢弃
+  if (append) {
+    const seen = new Set(items.value.map((r) => r.id))
+    items.value.push(...data.items.filter((r) => !seen.has(r.id)))
+  } else {
+    items.value = data.items
+  }
   finished.value = items.value.length >= data.total
   return data
 }
@@ -216,6 +225,7 @@ async function loadMore() {
 
 async function reload() {
   page.value = 1
+  fetchSeq += 1 // 使在途的 loadMore 失效
   try {
     await fetchPage(1, false)
     if (!hasActiveFilter.value && !keyword.value.trim() && !activeTag.value) {

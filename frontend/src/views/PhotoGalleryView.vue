@@ -25,7 +25,14 @@
       <van-empty v-if="!items.length && finished" description="还没有照片，去发一条带图的记录吧" />
       <div class="g-grid">
         <div v-for="(p, i) in items" :key="p.id" class="g-cell" @click="preview(i)">
-          <van-image lazy-load fit="cover" :src="p.thumb_url" class="g-img" />
+          <img
+            :src="p.thumb_url"
+            loading="lazy"
+            alt=""
+            class="g-img"
+            :style="i in ratios ? { aspectRatio: ratios[i] } : null"
+            @load="onImgLoad(i, $event)"
+          />
         </div>
       </div>
     </van-list>
@@ -44,6 +51,7 @@ const page = ref(1)
 const pageSize = 30
 const loadingList = ref(false)
 const finished = ref(false)
+const ratios = ref({})
 
 const authorLabel = computed(() => (authorFilter.value ? authorFilter.value.nickname : '按成员'))
 
@@ -56,13 +64,32 @@ async function loadMembers() {
   }
 }
 
+/* 请求序号：切换成员筛选时使在途分页响应失效，避免新旧数据混杂 */
+let fetchSeq = 0
+
 async function fetchPage(p, append) {
+  const my = ++fetchSeq
   let url = '/photos/gallery?page=' + p + '&page_size=' + pageSize
   if (authorFilter.value) url += '&author_id=' + authorFilter.value.id
   const data = await api(url)
-  if (append) items.value.push(...data.items)
-  else items.value = data.items
+  if (my !== fetchSeq) return null // 过期响应丢弃
+  if (append) {
+    const seen = new Set(items.value.map((x) => x.id))
+    items.value.push(...data.items.filter((x) => !seen.has(x.id)))
+  } else {
+    items.value = data.items
+  }
   finished.value = items.value.length >= data.total
+  return data
+}
+
+/* 照片按原比例显示（限制在 1:2 ~ 2:1 之间），加载后动态设格子比例 */
+function onImgLoad(i, e) {
+  const img = e.target
+  if (!img.naturalWidth || !img.naturalHeight) return
+  let r = img.naturalWidth / img.naturalHeight
+  r = Math.min(2, Math.max(0.5, r))
+  ratios.value = { ...ratios.value, [i]: (Math.round(r * 100) / 100).toFixed(2) }
 }
 
 async function loadMore() {
@@ -82,6 +109,8 @@ function setAuthor(m) {
   items.value = []
   page.value = 1
   finished.value = false
+  ratios.value = {}
+  fetchSeq += 1 // 使在途分页失效
   loadMore()
 }
 
@@ -105,8 +134,8 @@ onMounted(() => {
 .g-pop-opt { padding: 8px 20px; font-size: 14px; cursor: pointer; }
 .g-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px 8px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 10px;
   padding: 14px 12px;
 }
 /* 手账风：拍立得小照片 + 胶带 + 随机倾斜 */
@@ -134,9 +163,11 @@ onMounted(() => {
   border-radius: 2px;
 }
 .g-img {
+  display: block;
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 1; /* 未加载时占位，加载后由 inline style 覆盖为原比例 */
   border-radius: 2px;
   overflow: hidden;
+  object-fit: cover;
 }
 </style>
