@@ -61,6 +61,13 @@ def bootstrap():
     """首次启动自动创建初始账号（登录后改密，注册密钥由 REGISTER_KEY 环境变量提供）"""
     db = SessionLocal()
     try:
+        # 迁移必须最先执行：老库缺新列时 ORM 全列查询（含 count）会直接 500，
+        # 若先做业务查询再迁移，迁移永远没机会跑（2026-12-23 线上事故根因）
+        for fn in (migrate_scores, migrate_photos, migrate_birthdays):
+            try:
+                fn(db)
+            except Exception:
+                logging.exception("启动迁移 %s 失败（不阻断服务）", fn.__name__)
         if db.query(User).count() == 0:
             db.add(
                 User(
@@ -75,9 +82,6 @@ def bootstrap():
                 "请登录后立即修改密码。",
                 config.BOOTSTRAP_USERNAME,
             )
-        migrate_scores(db)
-        migrate_photos(db)
-        migrate_birthdays(db)
         if not config.REGISTER_KEY:
             logging.warning(
                 "REGISTER_KEY 环境变量未配置：注册接口将拒绝所有注册请求。"
