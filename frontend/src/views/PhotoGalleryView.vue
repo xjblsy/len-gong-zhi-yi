@@ -22,7 +22,7 @@
       finished-text="相册翻到底啦"
       @load="loadMore"
     >
-      <van-empty v-if="!items.length && finished" description="还没有照片，去发一条带图的记录吧" />
+      <van-empty v-if="!items.length && finished" description="还没有照片，去发一条带图的记录或点右下角直传吧" />
       <!-- 网格密度按照片总数自适应：越多照片格子越小，一屏能看到更多 -->
       <div class="g-grid" :class="'g-cols-' + gridCols" :style="{ gridTemplateColumns: 'repeat(' + gridCols + ', 1fr)' }">
         <div v-for="(p, i) in items" :key="p.id" class="g-cell" @click="preview(i)">
@@ -37,6 +37,31 @@
         </div>
       </div>
     </van-list>
+
+    <!-- 相册直传入口 -->
+    <div class="g-fab" @click="openUpload">
+      <van-icon name="photograph" size="24" />
+    </div>
+
+    <!-- 直传窗口：批量选图、并发上传、不挂动态直接进相册 -->
+    <van-popup v-model:show="showUpload" position="bottom" round :close-on-click-overlay="false">
+      <div class="gu-body">
+        <h3>传照片到相册</h3>
+        <van-uploader
+          v-model="upList"
+          multiple
+          :max-count="30"
+          :max-size="15 * 1024 * 1024"
+          :after-read="afterRead"
+          @oversize="showToast('单张照片不能超过 15MB')"
+        />
+        <p class="gu-tip">不挂动态，直接进相册；一次最多 30 张，多张同时上传</p>
+        <van-progress v-if="upTotal" :percentage="upPercent" stroke-width="6" class="gu-progress" />
+        <van-button block round type="primary" :disabled="uploading" @click="closeUpload">
+          {{ uploading ? `正在上传 ${doneCount}/${upTotal}…` : doneCount ? `完成（已传 ${doneCount} 张）` : '完成' }}
+        </van-button>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -44,6 +69,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { showImagePreview, showToast } from 'vant'
 import { api } from '../api'
+import { compressImage } from '../imageUtils'
+import { useLiveRefresh } from '../liveRefresh'
 
 const items = ref([])
 const members = ref([])
@@ -75,7 +102,7 @@ async function loadMembers() {
   }
 }
 
-/* 请求序号：切换成员筛选时使在途分页响应失效，避免新旧数据混杂 */
+/* 请求序号：切换成员筛选/静默刷新时使在途分页响应失效，避免新旧数据混杂 */
 let fetchSeq = 0
 
 async function fetchPage(p, append) {
@@ -107,8 +134,8 @@ function onImgLoad(i, e) {
 async function loadMore() {
   loadingList.value = true
   try {
-    await fetchPage(page.value, true)
-    page.value += 1
+    const data = await fetchPage(page.value, true)
+    if (data) page.value += 1 // 响应被失效时不前进页码，避免跳页
   } catch (e) {
     showToast(e.message)
   } finally {
@@ -116,14 +143,94 @@ async function loadMore() {
   }
 }
 
-function setAuthor(m) {
-  authorFilter.value = m
+/* 静默刷新：拉第 1 页（页大小覆盖已加载数量），保留滚动位置与筛选，无加载动画 */
+async function silentRefresh() {
+  const my = ++fetchSeq
+  const size = Math.max(items.value.length, pageSize)
+  let url = '/photos/gallery?page=1&page_size=' + size
+  if (authorFilter.value) url += '&author_id=' + authorFilter.value.id
+  try {
+    const data = await api(url)
+    if (my !== fetchSeq) return
+    items.value = data.items
+    totalCount.value = data.total
+    finished.value = items.value.length >= data.total
+    page.value = Math.ceil(size / pageSize) + 1 // 页码与新列表长度对齐
+  } catch (e) {
+    /* 静默 */
+  }
+}
+
+useLiveRefresh(silentRefresh)
+
+function resetGallery() {
   items.value = []
   page.value = 1
   finished.value = false
   ratios.value = {}
   fetchSeq += 1 // 使在途分页失效
   loadMore()
+}
+
+function setAuthor(m) {
+  authorFilter.value = m
+  resetGallery()
+}
+
+/* —— 相册直传：批量上传（并发 3、客户端压缩、keep=1 表示不挂动态长期保留）—— */
+const showUpload = ref(false)
+const upList = ref([])
+const upQueue = ref([])
+const upRunning = ref(0)
+const MAX_CONCURRENT = 3
+const upTotal = ref(0)
+const doneCount = ref(0)
+const uploading = computed(() => upRunning.value > 0 || upQueue.value.length > 0)
+const upPercent = computed(() => (upTotal.value ? Math.round((doneCount.value / upTotal.value) * 100) : 0))
+
+function openUpload() {
+  upList.value = []
+  upQueue.value = []
+  upTotal.value = 0
+  doneCount.value = 0
+  showUpload.value = true
+}
+
+function afterRead(item) {
+  upQueue.value.push(item)
+  upTotal.value += 1
+  pumpUpload()
+}
+
+async function pumpUpload() {
+  if (upRunning.value >= MAX_CONCURRENT) return
+  const item = upQueue.value.shift()
+  if (!item) return
+  upRunning.value++
+  try {
+    item.status = 'uploading'
+    const compressed = await compressImage(item.file)
+    const fd = new FormData()
+    fd.append('file', compressed)
+    await api('/photos?keep=1', { method: 'POST', form: fd })
+    item.status = 'done'
+    doneCount.value += 1
+  } catch (e) {
+    showToast(e.message)
+    item.status = 'failed'
+    item.message = '上传失败'
+  } finally {
+    upRunning.value--
+    pumpUpload()
+  }
+}
+
+function closeUpload() {
+  showUpload.value = false
+  if (doneCount.value) {
+    showToast(`已传 ${doneCount.value} 张照片到相册`)
+    resetGallery()
+  }
 }
 
 function preview(i) {
@@ -188,4 +295,24 @@ onMounted(() => {
   overflow: hidden;
   object-fit: cover;
 }
+/* 直传入口：右下角悬浮按钮（与动态页 + 号呼应） */
+.g-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 80px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #f77062, #fe5196);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(235, 90, 119, 0.4);
+  z-index: 10;
+}
+.gu-body { padding: 20px 16px 24px; background: var(--card); }
+.gu-body h3 { margin: 0 0 12px; }
+.gu-tip { font-size: 12px; color: var(--sub); margin: 10px 0; }
+.gu-progress { margin-bottom: 14px; }
 </style>

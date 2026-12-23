@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 
 from .database import Base
 
@@ -59,6 +59,8 @@ class Photo(Base):
     file_path = Column(String(255), nullable=False)
     thumb_path = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=utcnow)
+    uploader_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # 上传者（相册裸传显示用；发布流即记录作者）
+    kept = Column(Boolean, default=False, nullable=False)  # 相册直传（不挂动态）标记：豁免孤儿清理
 
 
 class PointsLog(Base):

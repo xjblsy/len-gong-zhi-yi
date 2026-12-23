@@ -35,6 +35,7 @@
 import { onMounted, ref } from 'vue'
 import { showToast } from 'vant'
 import { api } from '../api'
+import { useLiveRefresh } from '../liveRefresh'
 import UserAvatar from '../components/UserAvatar.vue'
 
 const period = ref('total')
@@ -52,6 +53,18 @@ async function load() {
     loading.value = false
   }
 }
+
+/* 静默刷新：榜单分数变化后无需手动下拉 */
+async function silentLoad() {
+  try {
+    const data = await api('/rankings?period=' + period.value)
+    items.value = data.items
+  } catch (e) {
+    /* 静默 */
+  }
+}
+
+useLiveRefresh(silentLoad)
 
 onMounted(load)
 </script>

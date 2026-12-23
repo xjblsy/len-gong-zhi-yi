@@ -4,10 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from . import config
 from .database import Base, SessionLocal, engine
-from .models import Record, RecordScore, User
+from .models import Photo, Record, RecordScore, User
 from .routers import (
     anniversaries,
     auth_routes,
@@ -75,6 +76,7 @@ def bootstrap():
                 config.BOOTSTRAP_USERNAME,
             )
         migrate_scores(db)
+        migrate_photos(db)
         if not config.REGISTER_KEY:
             logging.warning(
                 "REGISTER_KEY 环境变量未配置：注册接口将拒绝所有注册请求。"
@@ -95,6 +97,25 @@ def migrate_scores(db):
         )
         if not exists:
             db.add(RecordScore(record_id=rec.id, user_id=rec.author_id, points=rec.points))
+    db.commit()
+
+
+def migrate_photos(db):
+    """照片表扩展迁移（幂等）：uploader_id（上传者）/ kept（相册直传保留标记）；
+    老库先 ALTER 加列，再把历史照片的上传者回填为记录作者"""
+    cols = {row[1] for row in db.execute(text("PRAGMA table_info(photos)"))}
+    if "uploader_id" not in cols:
+        db.execute(text("ALTER TABLE photos ADD COLUMN uploader_id INTEGER"))
+    if "kept" not in cols:
+        db.execute(text("ALTER TABLE photos ADD COLUMN kept BOOLEAN NOT NULL DEFAULT 0"))
+    db.commit()
+    db.execute(
+        text(
+            "UPDATE photos SET uploader_id = ("
+            "SELECT r.author_id FROM records r WHERE r.id = photos.record_id"
+            ") WHERE uploader_id IS NULL AND record_id IS NOT NULL"
+        )
+    )
     db.commit()
 
 

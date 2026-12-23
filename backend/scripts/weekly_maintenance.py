@@ -63,10 +63,14 @@ def main():
         db.delete(rec)
     print(f"[1] 回收站清理: {len(expired)} 条记录")
 
-    # 2. 孤儿照片清理（上传后 1 天内未挂载）
+    # 2. 孤儿照片清理（上传后 1 天内未挂载的发布流弃稿；kept=True 的相册直传照片豁免）
     orphans = (
         db.query(Photo)
-        .filter(Photo.record_id.is_(None), Photo.created_at < now - timedelta(days=1))
+        .filter(
+            Photo.record_id.is_(None),
+            Photo.kept.is_(False),
+            Photo.created_at < now - timedelta(days=1),
+        )
         .all()
     )
     for ph in orphans:

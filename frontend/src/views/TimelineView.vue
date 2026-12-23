@@ -142,6 +142,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { api } from '../api'
+import { useLiveRefresh } from '../liveRefresh'
 import RecordCard from '../components/RecordCard.vue'
 
 const tags = [
@@ -214,8 +215,8 @@ async function fetchPage(p, append) {
 async function loadMore() {
   loadingList.value = true
   try {
-    await fetchPage(page.value, true)
-    page.value += 1
+    const data = await fetchPage(page.value, true)
+    if (data) page.value += 1 // 响应被失效时不前进页码，避免跳页
   } catch (e) {
     showToast(e.message)
   } finally {
@@ -237,6 +238,27 @@ async function reload() {
     refreshing.value = false
   }
 }
+
+/* 静默刷新：拉第 1 页（页大小覆盖已加载数量），不重置页码、不动滚动位置、无加载动画 */
+async function silentRefresh() {
+  const my = ++fetchSeq
+  const size = Math.max(items.value.length, pageSize)
+  try {
+    const data = await api(
+      '/records?page=1&page_size=' + size + Object.entries(baseParams()).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')
+    )
+    if (my !== fetchSeq) return
+    items.value = data.items
+    finished.value = items.value.length >= data.total
+    page.value = Math.ceil(size / pageSize) + 1 // 页码与新列表长度对齐，继续加载不重复不跳页
+    if (!hasActiveFilter.value && !keyword.value.trim() && !activeTag.value) loadSpecials()
+  } catch (e) {
+    /* 静默 */
+  }
+}
+
+/* 实时自动刷新：页面可见时每 30s 轮询 + 回前台/切回标签页立即刷新 */
+useLiveRefresh(silentRefresh)
 
 async function loadSpecials() {
   try {

@@ -2,6 +2,7 @@ import os
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from .. import config
@@ -24,14 +25,21 @@ def gallery(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """相册模式：有效记录的照片按时间倒序分页（可按上传者筛选）"""
+    """相册模式：有效记录的照片 + 相册直传照片（未挂动态），按时间倒序分页（可按上传者筛选）"""
     query = (
-        db.query(Photo, Record)
-        .join(Record, Record.id == Photo.record_id)
-        .filter(Record.deleted_at.is_(None))
+        db.query(Photo)
+        .outerjoin(Record, Record.id == Photo.record_id)
+        .filter(
+            or_(
+                # 相册直传：未挂动态但标记保留（kept）
+                and_(Photo.record_id.is_(None), Photo.kept.is_(True)),
+                # 常规照片：属于有效记录（未进回收站）
+                and_(Photo.record_id.isnot(None), Record.deleted_at.is_(None)),
+            )
+        )
     )
     if author_id:
-        query = query.filter(Record.author_id == author_id)
+        query = query.filter(Photo.uploader_id == author_id)
     total = query.count()
     rows = (
         query.order_by(Photo.created_at.desc(), Photo.id.desc())
@@ -40,14 +48,14 @@ def gallery(
         .all()
     )
     items = []
-    for p, rec in rows:
-        author = db.get(User, rec.author_id)
+    for p in rows:
+        author = db.get(User, p.uploader_id) if p.uploader_id else None
         items.append(
             {
                 "id": p.id,
                 "file_url": f"/api/photos/{p.id}/file{PHOTO_URL_V}",
                 "thumb_url": f"/api/photos/{p.id}/thumb{PHOTO_URL_V}",
-                "record_id": rec.id,
+                "record_id": p.record_id,
                 "created_at": iso_utc(p.created_at),
                 "author": user_brief(author) if author else None,
             }
@@ -58,9 +66,11 @@ def gallery(
 @router.post("")
 def upload_photo(
     file: UploadFile = File(...),
+    keep: bool = False,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    """上传照片。keep=True 表示相册直传（不挂动态、长期保留、豁免孤儿清理）；默认发布流（挂载记录）"""
     # 同步端点：FastAPI 自动放线程池，PIL 压缩（CPU 密集）不阻塞事件循环
     data = file.file.read()
     max_bytes = config.PHOTO_MAX_MB * 1024 * 1024
@@ -74,7 +84,7 @@ def upload_photo(
         orig, thumb, w, h = save_photo(data)
     except Exception:
         raise HTTPException(status_code=400, detail="图片解析失败")
-    photo = Photo(file_path=orig, thumb_path=thumb)
+    photo = Photo(file_path=orig, thumb_path=thumb, uploader_id=user.id, kept=keep)
     db.add(photo)
     db.commit()
     db.refresh(photo)

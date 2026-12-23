@@ -126,6 +126,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { api, fmtFull } from '../api'
+import { compressImage } from '../imageUtils'
 import { burstConfetti } from '../confetti'
 
 const router = useRouter()
@@ -152,47 +153,6 @@ const showTagPicker = ref(false)
 const dateValues = ref(['2026', '12', '05', '12', '00'])
 const isEdit = ref(false)
 const editId = ref(null)
-
-/** 客户端压缩：最长边 1920、JPEG 质量 0.85；比原图小才替换（省流量省磁盘） */
-function compressImage(file) {
-  return new Promise((resolve) => {
-    if (!file || !file.type.startsWith('image/') || file.type === 'image/gif') return resolve(file)
-    const url = URL.createObjectURL(file)
-    const img = new Image()
-    img.onload = () => {
-      try {
-        const maxSide = 1920
-        let { width: w, height: h } = img
-        const scale = Math.min(1, maxSide / Math.max(w, h))
-        w = Math.round(w * scale)
-        h = Math.round(h * scale)
-        const canvas = document.createElement('canvas')
-        canvas.width = w
-        canvas.height = h
-        const ctx = canvas.getContext('2d')
-        ctx.fillStyle = '#fff'
-        ctx.fillRect(0, 0, w, h)
-        ctx.drawImage(img, 0, 0, w, h)
-        URL.revokeObjectURL(url)
-        canvas.toBlob((blob) => {
-          if (blob && blob.size < file.size) {
-            resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }))
-          } else {
-            resolve(file)
-          }
-        }, 'image/jpeg', 0.85)
-      } catch (e) {
-        URL.revokeObjectURL(url)
-        resolve(file)
-      }
-    }
-    img.onerror = () => {
-      URL.revokeObjectURL(url)
-      resolve(file)
-    }
-    img.src = url
-  })
-}
 
 /* 上传并发池：最多 3 张同时压缩+上传，避免多图同时处理卡住主线程和服务器 */
 const uploadQueue = []

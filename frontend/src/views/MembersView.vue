@@ -16,12 +16,13 @@
 import { onMounted, ref } from 'vue'
 import { showToast } from 'vant'
 import { api } from '../api'
+import { useLiveRefresh } from '../liveRefresh'
 import UserAvatar from '../components/UserAvatar.vue'
 
 const items = ref([])
 const loading = ref(true)
 
-onMounted(async () => {
+async function load() {
   try {
     const data = await api('/members')
     items.value = data.items
@@ -30,7 +31,21 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+/* 静默刷新：成员糖度随榜单联动变化 */
+async function silentLoad() {
+  try {
+    const data = await api('/members')
+    items.value = data.items
+  } catch (e) {
+    /* 静默 */
+  }
+}
+
+useLiveRefresh(silentLoad)
+
+onMounted(load)
 </script>
 
 <style scoped>
