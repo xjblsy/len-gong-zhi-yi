@@ -7,7 +7,7 @@ export default defineConfig({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-192.png'],
+      includeAssets: ['icons/icon-192.png', 'icons/apple-touch-icon.png', 'favicon-32.png'],
       manifest: {
         name: '九一集英社',
         short_name: '九一集英社',

@@ -49,6 +49,11 @@ const themeVars = {
   --chip: #f2f3f5;
   --rose-soft: #fff0f3;
   --rose: #eb5a77;
+  /* 手账风：拍立得相纸 / 胶带 / 便签 */
+  --polaroid: #fffdf8;
+  --tape: rgba(238, 205, 150, 0.6);
+  --note: #fff9d8;
+  --note-line: #eee2a0;
 }
 [data-theme='dark'] {
   --bg: #17171a;
@@ -60,6 +65,10 @@ const themeVars = {
   --chip: #35353a;
   --rose-soft: #3b2b31;
   --rose: #ff7d98;
+  --polaroid: #2e2f34;
+  --tape: rgba(120, 104, 66, 0.55);
+  --note: #37351d;
+  --note-line: #4f4b28;
 }
 body {
   background: var(--bg);
@@ -68,6 +77,17 @@ body {
   -webkit-font-smoothing: antialiased;
   color: var(--text);
 }
+/* 纸张颗粒感：整页轻铺一层噪点纹理（手账质感） */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-theme='dark'] body::before { opacity: 0.055; }
 .page {
   padding-bottom: 70px;
 }

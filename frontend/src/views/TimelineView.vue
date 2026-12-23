@@ -355,10 +355,27 @@ onMounted(() => {
 .tl-card-memory {
   background: linear-gradient(135deg, rgba(247, 112, 98, 0.12), rgba(254, 81, 150, 0.12));
   border: 1px solid rgba(235, 90, 119, 0.2);
+  transform: rotate(-0.6deg);
+  position: relative;
 }
 .tl-card-anni {
   background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(255, 160, 0, 0.08));
   border: 1px solid rgba(255, 180, 0, 0.25);
+  transform: rotate(0.7deg);
+  position: relative;
+}
+/* 手账风：特殊卡片顶部一条胶带 */
+.tl-card-memory::before, .tl-card-anni::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 34%;
+  height: 14px;
+  transform: translateX(-50%) rotate(-2.5deg);
+  background: var(--tape);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 2px;
 }
 .tl-card-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
 .tl-memory-item { display: flex; gap: 8px; font-size: 13px; margin-bottom: 6px; align-items: baseline; }

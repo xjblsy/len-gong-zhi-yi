@@ -1,7 +1,7 @@
 <template>
   <div class="login-page">
     <div class="lp-header">
-      <div class="lp-logo">九一</div>
+      <img class="lp-logo" src="/logo.png" alt="九一集英社" />
       <h1>九一集英社</h1>
       <p>绝密史料记载处 · 仅限好友</p>
     </div>
@@ -105,18 +105,11 @@ async function doRegister() {
   padding: 56px 0 28px;
 }
 .lp-logo {
-  width: 76px;
-  height: 76px;
+  width: 86px;
+  height: 86px;
   margin: 0 auto 14px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.95);
-  color: #eb5a77;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 26px;
+  display: block;
   box-shadow: 0 8px 20px rgba(235, 90, 119, 0.35);
 }
 .lp-header h1 { margin: 0 0 6px; font-size: 25px; letter-spacing: 4px; font-weight: 700; }

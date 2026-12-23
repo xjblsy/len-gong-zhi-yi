@@ -106,9 +106,37 @@ onMounted(() => {
 .g-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  padding: 8px 10px;
+  gap: 14px 8px;
+  padding: 14px 12px;
 }
-.g-cell { aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
-.g-img { width: 100%; height: 100%; }
+/* 手账风：拍立得小照片 + 胶带 + 随机倾斜 */
+.g-cell {
+  position: relative;
+  background: var(--polaroid);
+  padding: 5px 5px 11px;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+}
+.g-cell:nth-child(3n + 1) { transform: rotate(-1.8deg); }
+.g-cell:nth-child(3n + 2) { transform: rotate(1.6deg); }
+.g-cell:nth-child(3n) { transform: rotate(-0.8deg); }
+.g-cell:nth-child(4n) { transform: rotate(2.2deg); }
+.g-cell::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 46%;
+  height: 12px;
+  transform: translateX(-50%) rotate(-4deg);
+  background: var(--tape);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 2px;
+}
+.g-img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  overflow: hidden;
+}
 </style>

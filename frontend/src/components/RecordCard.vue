@@ -172,10 +172,10 @@ async function removeComment(c) {
 <style scoped>
 .record-card {
   background: var(--card);
-  border-radius: 14px;
-  margin: 10px 12px;
+  border-radius: 16px 14px 15px 13px;
+  margin: 12px 12px;
   padding: 14px;
-  box-shadow: 0 2px 10px rgba(235, 90, 119, 0.06);
+  box-shadow: 0 2px 10px rgba(235, 90, 119, 0.07);
 }
 .rc-header {
   display: flex;
@@ -205,10 +205,40 @@ async function removeComment(c) {
 .rc-photos {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  gap: 14px 10px;
+  padding: 8px 4px 2px;
 }
-.rc-photo { aspect-ratio: 1; overflow: hidden; border-radius: 6px; }
-.rc-photo-img { width: 100%; height: 100%; }
+/* 手账风：每张照片都是一张拍立得，随机轻微倾斜 + 顶部胶带 */
+.rc-photo {
+  position: relative;
+  background: var(--polaroid);
+  padding: 7px 7px 15px;
+  border-radius: 4px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+}
+.rc-photo.pos-0, .rc-photo.pos-4 { transform: rotate(-2.4deg); }
+.rc-photo.pos-1, .rc-photo.pos-5 { transform: rotate(1.9deg); }
+.rc-photo.pos-2, .rc-photo.pos-6 { transform: rotate(-1deg); }
+.rc-photo.pos-3, .rc-photo.pos-7 { transform: rotate(2.7deg); }
+.rc-photo.pos-8 { transform: rotate(-1.8deg); }
+.rc-photo::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 46%;
+  height: 15px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: var(--tape);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 2px;
+}
+.rc-photo-img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  overflow: hidden;
+}
 .rc-members { margin-top: 8px; font-size: 12px; color: var(--sub); }
 .rc-members-label { margin-right: 6px; }
 .rc-member {
@@ -240,14 +270,36 @@ async function removeComment(c) {
 .rc-comment-count { color: var(--sub); font-size: 13px; cursor: pointer; }
 .rc-actions { display: flex; gap: 14px; color: var(--sub); font-size: 16px; }
 .rc-comments {
-  margin-top: 8px;
-  background: var(--bg-soft);
-  border-radius: 8px;
-  padding: 8px;
+  margin-top: 10px;
+  background: transparent;
+  padding: 2px 0 0;
 }
-.rc-comment { font-size: 13px; line-height: 1.6; margin-bottom: 6px; word-break: break-word; }
+/* 便签风评论：淡黄小纸片，轻微歪斜 + 折角 */
+.rc-comment {
+  position: relative;
+  background: var(--note);
+  border: 1px solid var(--note-line);
+  border-radius: 4px 12px 6px 10px;
+  padding: 8px 12px 9px;
+  margin-bottom: 9px;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-word;
+  transform: rotate(-0.7deg);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+}
+.rc-comment:nth-child(even) { transform: rotate(0.8deg); }
+.rc-comment::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  border-style: solid;
+  border-width: 0 0 12px 12px;
+  border-color: transparent transparent var(--card) transparent;
+}
 .rc-comment-main { color: var(--text); }
 .rc-comment-meta { color: var(--sub); font-size: 11px; }
 .rc-comment-del { margin-left: 8px; color: var(--sub); }
-.rc-comment-input { background: var(--card); border-radius: 8px; margin-top: 6px; }
+.rc-comment-input { background: var(--card); border-radius: 10px; margin-top: 4px; }
 </style>

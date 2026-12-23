@@ -32,3 +32,6 @@ deploy-pkg/
 *.tar.gz
 *.zip
 backend/static_dist/
+
+# 设计源图与临时脚本（派生图标已进 frontend/public）
+vibe_images/
