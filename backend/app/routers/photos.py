@@ -9,7 +9,7 @@ from ..database import get_db
 from ..models import Photo, Record, User
 from ..security import get_current_user
 from ..serializers import iso_utc, user_brief
-from ..utils_images import save_photo
+from ..utils_images import ensure_thumb_quality, save_photo
 
 router = APIRouter(prefix="/photos", tags=["photos"])
 
@@ -100,4 +100,8 @@ def get_file(photo_id: int, user: User = Depends(get_current_user), db: Session 
 
 @router.get("/{photo_id}/thumb")
 def get_thumb(photo_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return _serve(db.get(Photo, photo_id), "thumb")
+    photo = db.get(Photo, photo_id)
+    if photo:
+        # 旧版缩略图仅 400px，首次访问时原地升级为 800px（之后命中缓存）
+        ensure_thumb_quality(photo.file_path, photo.thumb_path)
+    return _serve(photo, "thumb")

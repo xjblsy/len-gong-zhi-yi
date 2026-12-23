@@ -17,7 +17,7 @@
 
     <div class="rc-content">{{ record.content }}</div>
 
-    <div class="rc-photos" v-if="record.photos?.length">
+    <div class="rc-photos" v-if="record.photos?.length" :class="'n' + photosGridClass">
       <div
         v-for="(p, i) in record.photos"
         :key="p.id"
@@ -25,7 +25,14 @@
         :class="'pos-' + Math.min(i, 8)"
         @click="preview(i)"
       >
-        <van-image lazy-load fit="cover" :src="p.thumb_url" class="rc-photo-img" />
+        <img
+          :src="p.thumb_url"
+          loading="lazy"
+          alt=""
+          class="rc-photo-img"
+          :style="singlePhotoStyle"
+          @load="onPhotoLoad"
+        />
       </div>
     </div>
 
@@ -90,7 +97,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { showConfirmDialog, showImagePreview, showToast } from 'vant'
 import { api, fmtTime } from '../api'
 import UserAvatar from './UserAvatar.vue'
@@ -102,6 +109,33 @@ const showComments = ref(false)
 const commentText = ref('')
 const comments = ref([])
 const activeEmoji = ref('❤️')
+
+/* 照片预览优化：1 张按原比例放大显示，2 张两列，4 张 2×2，其余三列拼贴 */
+const photosGridClass = computed(() => {
+  const n = props.record.photos?.length || 0
+  if (n === 1) return 1
+  if (n === 2) return 2
+  if (n === 4) return 4
+  return 3
+})
+
+/* 单图：加载后按原图比例显示（限制在 3:4 ~ 4:3 之间，极端比例温和裁切） */
+const singleRatio = ref('')
+const singlePhotoStyle = computed(() => {
+  if (props.record.photos?.length === 1 && singleRatio.value) {
+    return { aspectRatio: singleRatio.value }
+  }
+  return null
+})
+
+function onPhotoLoad(e) {
+  if (props.record.photos?.length !== 1) return
+  const img = e.target
+  if (!img.naturalWidth || !img.naturalHeight) return
+  let r = img.naturalWidth / img.naturalHeight
+  r = Math.min(4 / 3, Math.max(3 / 4, r))
+  singleRatio.value = (Math.round(r * 100) / 100).toFixed(2)
+}
 
 async function preview(i) {
   showImagePreview({
@@ -208,6 +242,10 @@ async function removeComment(c) {
   gap: 14px 10px;
   padding: 8px 4px 2px;
 }
+/* 数量自适应：1 张单列大图 / 2 张两列 / 4 张 2×2 / 其余三列 */
+.rc-photos.n1 { grid-template-columns: 1fr; }
+.rc-photos.n2 { grid-template-columns: repeat(2, 1fr); }
+.rc-photos.n4 { grid-template-columns: repeat(2, 1fr); }
 /* 手账风：每张照片都是一张拍立得，随机轻微倾斜 + 顶部胶带 */
 .rc-photo {
   position: relative;
@@ -234,11 +272,15 @@ async function removeComment(c) {
   border-radius: 2px;
 }
 .rc-photo-img {
+  display: block;
   width: 100%;
   aspect-ratio: 1;
   border-radius: 2px;
   overflow: hidden;
+  object-fit: cover;
 }
+/* 单图默认 4:3 占位，加载后由 inline style 覆盖为原图比例（3:4~4:3） */
+.rc-photos.n1 .rc-photo-img { aspect-ratio: 4 / 3; }
 .rc-members { margin-top: 8px; font-size: 12px; color: var(--sub); }
 .rc-members-label { margin-right: 6px; }
 .rc-member {
